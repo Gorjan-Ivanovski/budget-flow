@@ -1,0 +1,410 @@
+# BudgetLines — Bank Feed & CSV Import Feature Spec
+
+## Overview
+
+Add two new methods for getting transactions into BudgetLines, alongside the existing manual entry:
+
+1. **Bank Account Linking** — Connect real bank accounts via Open Banking (Basiq API) to receive a live transaction feed
+2. **CSV Import** — Upload a CSV/OFX file exported from any bank to batch-import transactions
+
+These are additive — manual entry remains the primary method. Bank linking and CSV import are convenience features that reduce the effort of logging transactions while preserving the user's control over categorisation and budget line assignment.
+
+**Critical design principle:** Imported transactions (from bank feed or CSV) are NOT auto-assigned to budget lines. They arrive in an **inbox** where the user reviews and assigns each transaction to a budget line. This preserves the intentional, awareness-building nature of BudgetLines while removing the typing effort.
+
+---
+
+## Part 1: Bank Account Linking (Open Banking via Basiq)
+
+### Integration Partner
+
+Use **Basiq** (basiq.io) as the Open Banking API provider. Basiq is:
+- An ACCC-accredited CDR data recipient
+- Connected to all major Australian banks and financial institutions
+- Provides a hosted consent UI (reduces compliance burden)
+- Offers sandbox environment for development
+- RESTful API with well-documented endpoints
+
+### CDR Compliance Note
+
+By using Basiq as an intermediary, BudgetLines operates as a **CDR Representative** under Basiq's accreditation — meaning BudgetLines does NOT need to become a separately accredited ADR (Accredited Data Recipient) with the ACCC. Basiq handles consent management, data security standards, and CDR compliance. BudgetLines receives normalised transaction data through Basiq's API.
+
+This significantly reduces the regulatory burden. However, BudgetLines must:
+- Clearly disclose to users that data is accessed via Basiq
+- Link to Basiq's CDR policy in the consent flow
+- Store received transaction data according to APP 11 security requirements (already in place)
+- Allow users to revoke consent and disconnect accounts at any time
+
+### User Flow: Connecting a Bank Account
+
+**Step 1: Initiate connection**
+- User navigates to Settings → Connected Accounts (new section) or Accounts page → "Link a bank account" button
+- BudgetLines creates a Basiq user (if first time) via `POST /users`
+- BudgetLines requests a consent UI link via Basiq's hosted consent flow
+
+**Step 2: Basiq consent UI (hosted)**
+- User is redirected to (or shown in an iframe/modal) Basiq's consent UI
+- User selects their bank from the institution list
+- User authenticates with their bank via Open Banking (CDR consent flow — NOT screen scraping)
+- User grants consent to share account and transaction data
+- Basiq handles all CDR consent management
+
+**Step 3: Connection confirmed**
+- BudgetLines receives a callback/webhook confirming the connection
+- BudgetLines fetches the user's accounts via `GET /users/{userId}/accounts`
+- Each connected bank account is displayed in a new "Connected Accounts" section
+
+**Step 4: Account mapping**
+- For each connected bank account, the user is prompted to map it to an existing BudgetLines payment account (bucket) or create a new one
+- Example: Connected account "Westpac Complete Access ****4821" → mapped to BudgetLines bucket "Westpac Everyday"
+- This mapping is saved so future transactions from that connected account automatically appear under the correct bucket
+
+### Transaction Feed: How It Works
+
+**Fetching transactions:**
+- BudgetLines polls Basiq for new transactions via `GET /users/{userId}/transactions` at a regular interval (every 4-6 hours, or on-demand when user opens the app)
+- Alternatively, configure Basiq webhooks to push new transaction data as it becomes available
+- Transactions are fetched for all connected accounts
+
+**Transaction inbox (critical UX):**
+- New transactions from the bank feed do NOT automatically become BudgetLines transactions
+- They arrive in a **Transaction Inbox** — a new section accessible from the sidebar or dashboard
+- Each inbox item shows:
+  - Date
+  - Description (merchant name from Basiq's enriched data)
+  - Amount
+  - Source account (which connected bank account)
+  - Basiq category (if available — Basiq provides auto-categorisation)
+- The user must **assign each transaction to a budget line** before it counts toward their budget
+- This assignment can be done:
+  - One at a time: tap a transaction → select budget line from dropdown → confirm
+  - In bulk: select multiple transactions → assign all to the same budget line
+  - Via rules (see below)
+
+**Assignment rules (learn from user behaviour):**
+- When the user assigns a transaction from merchant "Woolworths" to budget line "Groceries," BudgetLines remembers this mapping
+- Next time a transaction from "Woolworths" arrives, the budget line is pre-suggested (but not auto-applied — the user still confirms)
+- Over time, the inbox becomes faster to process: most transactions have a suggested assignment, user just confirms
+- Rules are stored as: `{ merchant_pattern: "Woolworths", suggested_budget_line: "Groceries" }`
+- User can view and manage rules in Settings → Assignment Rules
+
+**Ignored/excluded transactions:**
+- Some transactions should not be assigned to any budget line (e.g. internal transfers between the user's own accounts, ATM withdrawals that are then spent as cash)
+- Provide an "Ignore" action per transaction that removes it from the inbox without assigning it
+- Ignored transactions are stored (not deleted) so the user can un-ignore if needed
+
+### Connected Accounts Management
+
+New section in Settings (or accessible from the Accounts page):
+
+```
+Connected Accounts
+
+  Westpac Complete Access ****4821
+  Status: Connected · Last synced: 2 hours ago
+  Mapped to: Westpac Everyday
+  [Refresh] [Disconnect]
+
+  Amex Platinum ****1005
+  Status: Connected · Last synced: 2 hours ago
+  Mapped to: AMEX
+  [Refresh] [Disconnect]
+
+  + Link another account
+```
+
+**Disconnect flow:**
+- User clicks "Disconnect"
+- Confirmation prompt: "This will stop receiving new transactions from this account. Existing transactions already assigned to budget lines will not be affected."
+- BudgetLines revokes consent via Basiq API
+- The connected account is removed from the list
+- The BudgetLines payment account (bucket) remains — only the live feed stops
+
+### Sidebar Navigation Update
+
+Add a badge to the sidebar:
+
+```
+Dashboard
+Budget Lines
+Accounts
+Inbox (12)        ← new, with unassigned transaction count badge
+Income
+Forecast
+Reports
+Settings
+```
+
+The inbox badge count shows the number of unassigned transactions waiting for review. This creates a natural pull to process the inbox regularly.
+
+---
+
+## Part 2: CSV Import
+
+### Purpose
+
+Allow users to upload a CSV or OFX file exported from their bank's online banking portal. This is for users who:
+- Don't want to use Open Banking / don't want to grant consent
+- Have accounts at institutions not supported by Basiq
+- Want to do a bulk catch-up import (e.g. importing last month's transactions)
+- Are migrating from another app that exports CSV
+
+### User Flow
+
+**Step 1: Access import**
+- Accessible from: Inbox page → "Import transactions" button, or Settings → Import Data
+- User clicks "Import from CSV" or "Import from OFX"
+
+**Step 2: Upload file**
+- Standard file upload dialog
+- Accepted formats: .csv, .ofx, .qif
+- Max file size: 10MB
+- Show supported format guidance: "Export your transactions from your bank's online banking as a CSV or OFX file. Most Australian banks support this."
+
+**Step 3: Column mapping (CSV only)**
+- After upload, BudgetLines parses the CSV and shows a preview of the first 5-10 rows
+- The user maps columns to BudgetLines fields:
+
+```
+Your CSV columns         →  BudgetLines field
+──────────────────────────────────────────────
+"Date"                   →  Transaction date
+"Description"            →  Description
+"Debit"                  →  Amount (expense)
+"Credit"                 →  Amount (income)
+"Amount"                 →  Amount (auto-detect sign)
+(not mapped)             →  Budget line (assign later)
+(not mapped)             →  Account
+```
+
+- BudgetLines should auto-detect common column names from major Australian banks:
+  - CommBank: Date, Description, Debit, Credit, Balance
+  - Westpac: Date, Narrative, Debit, Credit, Balance
+  - ANZ: Date, Transaction Details, Debit, Credit
+  - NAB: Date, Transaction Type, Description, Debit, Credit, Balance
+  - Amex: Date, Description, Amount
+
+- If auto-detection succeeds, show the mapping pre-filled with a "Looks right? [Confirm]" prompt
+- If auto-detection fails, show the manual mapping dropdowns
+
+**For OFX/QIF files:** These have a standardised format — no column mapping needed. Parse directly.
+
+**Step 4: Select target account**
+- Before importing, the user selects which BudgetLines payment account (bucket) these transactions belong to:
+  "Which account did you export this from?"
+  [Dropdown: AMEX / Mastercard Gold / Westpac Everyday / ...]
+- This maps all imported transactions to that bucket
+
+**Step 5: Date range and duplicate detection**
+- Show the date range of the imported file: "This file contains 47 transactions from 1 Mar 2026 to 31 Mar 2026"
+- Run duplicate detection: compare imported transactions against existing transactions by date + amount + description
+- If duplicates are found: "12 transactions appear to already exist. Skip duplicates? [Yes, skip] [Import anyway]"
+- Default: skip duplicates
+
+**Step 6: Import to inbox**
+- Imported transactions go into the **same Transaction Inbox** as bank feed transactions
+- They do NOT auto-assign to budget lines
+- The user processes them from the inbox, same as bank feed transactions
+- Show confirmation: "47 transactions imported (12 duplicates skipped). Review them in your Inbox."
+
+### CSV Import — Handling Edge Cases
+
+| Scenario | Behaviour |
+|----------|-----------|
+| File has no header row | Show a toggle: "First row is data, not headers" → use generic column names (Column A, Column B, etc.) for mapping |
+| Amount in single column (positive/negative) | Auto-detect: negative values are expenses, positive values are income |
+| Amount in two columns (Debit/Credit) | Map both; combine into a single amount field (debit = negative, credit = positive) |
+| Date format varies | Auto-detect common formats: DD/MM/YYYY (AU standard), YYYY-MM-DD, MM/DD/YYYY. Show a date format dropdown if detection fails. |
+| File contains non-transaction rows (headers, footers, summaries) | Show preview and let user confirm "Rows 1-47 look like transactions. Skip row 48 (summary)?" |
+| Empty file | Show error: "This file appears to be empty." |
+| Wrong file type | Show error: "Unsupported file format. Please upload a .csv, .ofx, or .qif file." |
+
+---
+
+## Part 3: Transaction Inbox — Unified Processing
+
+The Transaction Inbox is the central hub where all imported transactions (from bank feed OR CSV) wait to be assigned to budget lines. Manual entry bypasses the inbox entirely (manual transactions are assigned at entry time).
+
+### Inbox Page Layout
+
+```
+Transaction Inbox                                    [Import CSV ↑]
+12 transactions to review
+
+[Filter: All accounts ▾]  [Sort: Newest first ▾]  [Select all □]
+
+□  23 Apr  Woolworths Town Hall      -$47.50   Westpac Everyday   [Groceries ▾] [✓]
+□  23 Apr  Uber                      -$18.90   Westpac Everyday   [Transport ▾] [✓]
+□  22 Apr  Netflix                   -$22.99   AMEX               [Netflix & Subs ▾] [✓]
+□  22 Apr  Shell Coles Express       -$82.10   Westpac Everyday   [Petrol ▾] [✓]
+□  21 Apr  Transfer to Savings       -$500.00  Westpac Everyday   [Ignore ▾]
+...
+
+[Assign selected (3) →]  [Ignore selected]
+```
+
+### Per-Transaction Row:
+- Checkbox (for bulk actions)
+- Date
+- Description (merchant name)
+- Amount (red for expenses, green for income)
+- Source account
+- Budget line dropdown (pre-populated with suggestion if a rule exists, otherwise "Select line...")
+- Confirm button (✓) — assigns the transaction to the selected line and removes it from inbox
+
+### Bulk Actions:
+- Select multiple transactions → "Assign all to [Budget Line ▾]" → confirm
+- Select multiple → "Ignore all" → removes from inbox
+
+### Smart Suggestions:
+- If a merchant has been previously assigned to a budget line, the dropdown pre-selects that line with a subtle "Suggested" label
+- The user can accept (one tap on ✓) or change the selection
+- Suggestion confidence can be shown as a subtle indicator: solid dot = strong match (merchant seen 3+ times), hollow dot = weak match (seen once)
+
+### Inbox Empty State:
+```
+All caught up!
+No transactions waiting for review.
+Your budget is up to date.
+```
+
+---
+
+## Part 4: Data Model Changes
+
+### New Entity: ConnectedAccount
+```
+- id (string, unique)
+- user (User reference)
+- basiq_connection_id (string — Basiq's connection identifier)
+- basiq_account_id (string — Basiq's account identifier)
+- institution_name (string — e.g. "Westpac")
+- account_name (string — e.g. "Complete Access")
+- account_number_masked (string — e.g. "****4821")
+- account_type (string — e.g. "transaction", "savings", "credit_card")
+- mapped_bucket (Bucket reference — the BudgetLines payment account this maps to)
+- status (enum: "active", "disconnected", "error")
+- last_synced_at (datetime)
+- created_at, updated_at
+```
+
+### New Entity: InboxTransaction
+```
+- id (string, unique)
+- user (User reference)
+- source (enum: "bank_feed", "csv_import")
+- connected_account (ConnectedAccount reference, nullable — only for bank feed transactions)
+- target_bucket (Bucket reference — the payment account this transaction belongs to)
+- date (date)
+- description (string)
+- amount (number — negative for expenses, positive for income)
+- merchant_name (string, nullable — enriched by Basiq if available)
+- basiq_category (string, nullable — Basiq's auto-category if available)
+- basiq_transaction_id (string, nullable — for deduplication)
+- suggested_budget_line (BudgetLine reference, nullable — from assignment rules)
+- status (enum: "pending", "assigned", "ignored")
+- assigned_budget_line (BudgetLine reference, nullable — set when user assigns)
+- assigned_at (datetime, nullable)
+- created_at
+```
+
+When an InboxTransaction is assigned (status → "assigned"), a regular Transaction record is created on the assigned BudgetLine with the inbox transaction's data. The InboxTransaction is then marked as assigned but retained for audit/deduplication purposes.
+
+### New Entity: AssignmentRule
+```
+- id (string, unique)
+- user (User reference)
+- merchant_pattern (string — e.g. "Woolworths", "WOOLWORTHS", partial match)
+- budget_line (BudgetLine reference — the suggested budget line)
+- match_count (integer — how many times this rule has been applied, for confidence)
+- created_at, updated_at
+```
+
+### Changes to Existing Entities
+
+**Transaction (existing):**
+Add:
+```
+- source (enum: "manual", "bank_feed", "csv_import") — default "manual" for backward compatibility
+- inbox_transaction_id (InboxTransaction reference, nullable — links back to the source inbox item)
+```
+
+---
+
+## Part 5: Pricing Tier Impact
+
+Bank account linking has infrastructure cost (Basiq charges per connected user). Reflect this in pricing tiers:
+
+| Feature | Starter (Free) | Pro ($7.99/mo) | Household ($14.99/mo) |
+|---------|----------------|----------------|----------------------|
+| Manual transaction entry | ✓ | ✓ | ✓ |
+| CSV import | 1 import/month | Unlimited | Unlimited |
+| Bank account linking | ✗ | Up to 3 accounts | Up to 6 accounts |
+| Transaction inbox | ✓ (CSV only) | ✓ (CSV + bank feed) | ✓ (CSV + bank feed) |
+| Assignment rules | ✗ | ✓ | ✓ |
+
+This keeps the free tier genuinely free (no Basiq cost), makes bank linking a Pro feature (justifying the subscription), and gives Household users more connected accounts for multi-member budgets.
+
+---
+
+## Part 6: Privacy & Security Considerations
+
+### Privacy Policy Update
+The Privacy Policy needs a new section or amendment covering:
+- What data is received from Basiq (account details, transaction history)
+- That BudgetLines is a CDR Representative operating under Basiq's accreditation
+- That the user can revoke consent and disconnect accounts at any time
+- That bank credentials are NEVER shared with or stored by BudgetLines (authentication happens directly with the bank via Open Banking)
+- Data retention: inbox transactions retained for deduplication; connected account records retained until disconnected; Basiq connection data deleted on disconnect
+
+### Security
+- Basiq API keys stored as environment variables, never in client-side code
+- All Basiq API calls made server-side only
+- Connected account data encrypted at rest (same as all other user data)
+- Transaction data from bank feeds treated with the same security as manually entered data
+
+---
+
+## Part 7: Marketing Site Update
+
+Update the comparison table and feature list:
+
+**Comparison table — update the "Automatic bank feed" row:**
+```
+| Automatic bank feed | ✓ (Open Banking) | ✓ | ✓ | ✗ (AU) | ✗ |
+```
+
+**Feature list — add new item:**
+```
+Connect your bank (optional)
+Link your accounts via Open Banking for an automatic transaction feed.
+Or import a CSV from any bank. Or keep entering manually. Your choice.
+```
+
+**Update the FAQ:**
+```
+"Do I need to connect my bank account?"
+
+No. BudgetLines works perfectly with manual entry alone.
+But if you'd prefer less typing, you can optionally connect your bank accounts
+via Open Banking (Australia's CDR framework) for an automatic transaction feed.
+You can also import CSV files exported from your bank.
+Your bank credentials are never shared with us — authentication happens
+directly with your bank through the secure Open Banking process.
+```
+
+**Update the "Why manual entry?" section on the marketing site:**
+Reframe from "manual only" to "manual first, with optional convenience":
+```
+BudgetLines is manual-first by design.
+Logging your own spending builds real financial awareness —
+which is why every transaction passes through your inbox for review,
+even when it comes from a bank feed.
+
+You choose how transactions get in:
+→ Type it yourself in three seconds with the quick-add bar
+→ Connect your bank via Open Banking for a live feed
+→ Upload a CSV from any bank for batch import
+
+However they arrive, you assign each one to a budget line.
+That moment of decision is where financial clarity happens.
+```

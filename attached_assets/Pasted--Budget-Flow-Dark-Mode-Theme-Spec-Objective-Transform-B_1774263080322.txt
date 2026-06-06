@@ -1,0 +1,268 @@
+# Budget Flow — Dark Mode Theme Spec
+
+## Objective
+Transform Budget Flow from a light-themed app to a premium dark-themed app matching the visual quality of Linear (dark mode) and Todoist (dark mode). The dark theme should be the DEFAULT and only theme for now. A light mode toggle can be added later.
+
+## Reference Products
+- Linear app (dark mode): Near-black backgrounds, warm neutral greys, minimal colour, high-contrast text, no decorative elements, subtle 1px borders
+- Todoist (dark mode): Dark charcoal sidebar, slightly lighter content area, coloured dots for categorisation, clean list-based layouts
+
+---
+
+## 1. Dark Colour Palette
+
+Replace ALL current colours with the following dark palette. These should be implemented as CSS custom properties / design tokens so a light mode can be re-added later by swapping the variable values.
+
+```css
+:root {
+  /* Backgrounds — layered from darkest (base) to lightest (elevated) */
+  --bg-base:          #0A0A0A;    /* App shell, deepest background */
+  --bg-sidebar:       #111111;    /* Sidebar background */
+  --bg-primary:       #161616;    /* Main content area background */
+  --bg-elevated:      #1C1C1C;    /* Cards, modals, dropdowns, popovers */
+  --bg-hover:         #222222;    /* Row hover, interactive surface hover */
+  --bg-active:        #2A2A2A;    /* Active/selected row, pressed state */
+  --bg-input:         #1A1A1A;    /* Form input backgrounds */
+
+  /* Text — four-tier hierarchy */
+  --text-primary:     #F5F5F5;    /* Headings, primary content, dollar amounts */
+  --text-secondary:   #A0A0A0;    /* Labels, metadata, "via Account Name" */
+  --text-tertiary:    #666666;    /* Placeholders, disabled text, timestamps */
+  --text-inverse:     #0A0A0A;    /* Text on light/coloured buttons */
+
+  /* Borders */
+  --border-default:   #2A2A2A;    /* Subtle dividers between rows */
+  --border-strong:    #3A3A3A;    /* Card borders, input borders */
+  --border-focus:     #F5F5F5;    /* Input focus ring — white, not coloured */
+
+  /* Interactive / Accent (used sparingly) */
+  --accent-primary:   #3B82F6;    /* Links, primary action highlights */
+  --accent-hover:     #60A5FA;    /* Hover on accent elements */
+
+  /* Status — semantic colours (used ONLY on status indicators) */
+  --status-green:     #22C55E;    /* On track, under budget, positive remaining */
+  --status-amber:     #F59E0B;    /* Near limit (80-99%), unallocated funds */
+  --status-red:       #EF4444;    /* Overspent, over budget, negative */
+
+  /* Progress bar track */
+  --progress-track:   #2A2A2A;    /* Empty progress bar background */
+
+  /* Shadows — very subtle, used sparingly */
+  --shadow-sm:        0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md:        0 4px 12px rgba(0, 0, 0, 0.4);
+}
+```
+
+---
+
+## 2. Sidebar — Dark and Quiet
+
+The sidebar should feel like a quiet, recessed panel. Reference: Linear's sidebar.
+
+- Background: var(--bg-sidebar) #111111
+- Logo "Budget Flow": 15px Inter Semibold, var(--text-primary) #F5F5F5
+- Logo icon/mark: monochrome white or very subtle, no coloured background
+- Nav item text (inactive): 14px Inter Medium, var(--text-secondary) #A0A0A0
+- Nav item text (active): 14px Inter Medium, var(--text-primary) #F5F5F5
+- Nav item background (inactive): transparent
+- Nav item background (hover): var(--bg-hover) #222222
+- Nav item background (active): var(--bg-active) #2A2A2A with a 2px left border in var(--accent-primary) #3B82F6
+- Nav icons: 18px outline/stroke style, var(--text-tertiary) #666666 inactive, var(--text-primary) #F5F5F5 active
+- Divider between nav sections: 1px var(--border-default) #2A2A2A
+- User info at bottom (name, email): 12px var(--text-tertiary)
+- "Sign out" link: 12px var(--text-tertiary), hover var(--text-secondary)
+
+---
+
+## 3. Main Content Area
+
+- Background: var(--bg-primary) #161616
+- Page title (e.g. "Dashboard", "Budget Lines"): 22px Inter Semibold, var(--text-primary)
+- Subtitle/metadata (e.g. "23 Mar — 5 Apr 2026", "27 lines across 9 accounts"): 13px Inter Regular, var(--text-secondary)
+- Section dividers: 1px var(--border-default) — NO thick lines, no decorative rules
+
+---
+
+## 4. Summary Row (Dashboard)
+
+The five summary figures (Income, Allocated, Spent, Remaining, Unallocated) at the top of the dashboard:
+
+- Background: var(--bg-elevated) #1C1C1C with 1px border var(--border-default) — a single subtle panel, not five separate cards
+- Labels ("INCOME", "ALLOCATED", etc.): 11px Inter Medium, var(--text-tertiary), letter-spacing: 0.05em, uppercase
+- Values ("$8,200.00"): 22px Inter Semibold, var(--text-primary), font-variant-numeric: tabular-nums
+- "Remaining" value: var(--status-green) if positive
+- "Unallocated" value: var(--status-amber) if > 0
+- Horizontal spacing between each figure: 32-40px
+- Internal padding: 16px 24px
+
+---
+
+## 5. Budget Line List (Dashboard + Budget Lines Page)
+
+Each budget line is a single row. No cards, no card backgrounds, no rounded corners on rows.
+
+- Row background: transparent (var(--bg-primary))
+- Row hover: var(--bg-hover) #222222
+- Row border-bottom: 1px var(--border-default) #2A2A2A
+- Row height: 48-52px
+- Row padding: 12px 16px
+
+### Row contents (left to right):
+1. **Category dot**: 8px solid circle, uses the category's semantic colour. No icon. No coloured square. No rounded-rectangle icon container. Just a dot.
+2. **Budget line name**: 14px Inter Medium, var(--text-primary)
+3. **Account label**: 13px Inter Regular, var(--text-secondary) — e.g. "via Bill Savings"
+4. **Status badge** (Budget Lines page only): Remove the green "On track" badges from every row. Only show a badge when there is an actionable status — "Over" in red, "Near limit" in amber. If a line is on track, show nothing. Absence of a badge = on track. This reduces visual noise dramatically.
+5. **Amounts**: Right-aligned. "$spent / $planned" in 14px tabular-nums. Spent in var(--text-primary), planned in var(--text-secondary).
+6. **Remaining**: Right-aligned. Green if positive ("$2,300.00 left"), red if overspent ("Over $100.00"). 14px Inter Medium.
+7. **Chevron**: 16px, var(--text-tertiary), visible only on hover.
+
+### Progress bar (per row):
+- Positioned at the very bottom of the row, full width, 3px height.
+- Track: var(--progress-track) #2A2A2A
+- Fill: green (under budget), amber (80-99%), red (overspent)
+- On the dashboard list view, progress bars should be thin and subtle — they reinforce status without being decorative.
+
+---
+
+## 6. Payment Accounts Page
+
+**Replace the card grid with a list** — consistent with the dashboard and budget lines pages.
+
+Each account is a row:
+- Row background: transparent
+- Row hover: var(--bg-hover)
+- Row border-bottom: 1px var(--border-default)
+
+### Row contents:
+1. **Account type icon**: Small (20px), monochrome outline style, var(--text-tertiary). A credit card icon for credit cards, a bank icon for bank accounts. NO coloured background squares. NO teal/green/purple circles.
+2. **Account name**: 14px Inter Medium, var(--text-primary) — e.g. "AMEX"
+3. **Type badge**: 11px uppercase var(--text-tertiary) — "CREDIT CARD" or "BANK ACCOUNT"
+4. **Allocated**: 14px tabular-nums var(--text-primary) — "$690.00"
+5. **Spent**: 14px tabular-nums var(--text-secondary) — "$0.00"
+6. **Remaining**: 14px tabular-nums, green if positive, red if negative
+7. **Budget lines count**: 13px var(--text-tertiary) — "4 lines"
+8. **Chevron**: on hover only
+
+**Remove**: All coloured icon circles/squares. All card containers with borders and rounded corners. All shadows.
+
+---
+
+## 7. Buttons
+
+### Primary button:
+- Background: var(--text-primary) #F5F5F5 (white button on dark background)
+- Text: var(--text-inverse) #0A0A0A, 14px Inter Medium
+- Border-radius: 6px
+- Padding: 8px 16px
+- Hover: background #FFFFFF
+- No shadow.
+
+### Secondary button:
+- Background: transparent
+- Border: 1px var(--border-strong) #3A3A3A
+- Text: var(--text-primary) #F5F5F5, 14px Inter Medium
+- Border-radius: 6px
+- Hover: background var(--bg-hover) #222222
+
+### Filter chips (All / Overspent / Near Limit / On Track):
+- Inactive: background transparent, border 1px var(--border-strong), text var(--text-secondary)
+- Active: background var(--bg-active) #2A2A2A, border 1px var(--text-primary), text var(--text-primary)
+- No coloured fills for active filters. Just border and text emphasis.
+
+---
+
+## 8. Inputs and the Quick-Add Bar
+
+### Form inputs:
+- Background: var(--bg-input) #1A1A1A
+- Border: 1px var(--border-strong) #3A3A3A
+- Border on focus: 1px var(--border-focus) #F5F5F5 (white focus ring)
+- Text: var(--text-primary)
+- Placeholder: var(--text-tertiary)
+- Border-radius: 6px
+
+### Quick-add bar (bottom of screen):
+- Background: var(--bg-elevated) #1C1C1C
+- Top border: 1px var(--border-default) #2A2A2A
+- Inputs inside: same as above
+- "Add" button: primary button style (white on dark)
+- Height: 56px
+- Should feel like a fixed bottom toolbar — part of the app shell, not floating.
+
+---
+
+## 9. Donut Chart / Category Breakdown
+
+- Chart background: transparent (sits on var(--bg-primary))
+- Chart segments: use the existing category colours but slightly muted/desaturated for dark mode (reduce saturation by ~15% to avoid neon-on-dark)
+- Center text ("Allocated $8,023.38"): var(--text-primary) for amount, var(--text-secondary) for label
+- Legend text: 12px var(--text-secondary) for category names, var(--text-primary) for amounts
+- Legend dots: 8px, match segment colour
+
+---
+
+## 10. Alerts / Banners
+
+The "unallocated funds" alert banner:
+- Background: var(--bg-elevated) #1C1C1C
+- Left border: 3px var(--status-amber)
+- Text: var(--text-primary) for the amount, var(--text-secondary) for the description
+- "Allocate now" link: var(--accent-primary) #3B82F6
+- No yellow/orange background fills. Keep the banner dark and subtle.
+
+The "1 line overspent" alert on the Budget Lines page:
+- Same pattern: dark background, 3px left border in var(--status-red), text in var(--text-primary)
+
+---
+
+## 11. Modals / Popovers
+
+- Background: var(--bg-elevated) #1C1C1C
+- Border: 1px var(--border-strong) #3A3A3A
+- Shadow: var(--shadow-md) — subtle dark shadow for depth
+- Border-radius: 8px
+- Animation: fade in from top (opacity 0→1, translateY -8px→0), 150ms ease-out
+
+---
+
+## 12. Scrollbar Styling (Subtle)
+
+```css
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #333333;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #444444;
+}
+```
+
+---
+
+## Implementation Order
+
+1. **Set the dark background cascade first**: Apply --bg-base to html/body, --bg-sidebar to sidebar, --bg-primary to main content. This instantly transforms the feel.
+2. **Swap all text colours**: Apply the four-tier text hierarchy.
+3. **Replace borders**: Swap all light grey borders (#E8E8E8) with dark borders (#2A2A2A).
+4. **Kill the coloured elements**: Remove all teal/green backgrounds, coloured icon containers, gradient banners.
+5. **Update buttons**: White primary buttons, border-only secondary buttons.
+6. **Restyle inputs and quick-add bar**: Dark inputs with white focus rings.
+7. **Update status colours**: Ensure green/amber/red read correctly on dark backgrounds (they may need slight brightness increases).
+8. **Polish**: Scrollbars, chart colours, hover states, transitions.
+
+---
+
+## What NOT to Do
+
+- Do not add a gradient or glossy effect anywhere. Keep surfaces flat and matte.
+- Do not use pure black (#000000) for backgrounds. Use near-blacks (#0A0A0A to #161616) which are warmer and less harsh.
+- Do not add any glow, neon, or bloom effects on interactive elements.
+- Do not add background patterns or textures.
+- Do not make the sidebar a different accent colour (no dark blue, no dark green). Keep it neutral dark grey.
+- Do not add coloured backgrounds to status badges. Use text colour only for status.

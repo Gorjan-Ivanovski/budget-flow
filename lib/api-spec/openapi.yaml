@@ -1,0 +1,1635 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.2.0
+  description: Budget Flow API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: auth
+    description: Authentication operations
+  - name: budgets
+    description: Budget management
+  - name: income
+    description: Income source management
+  - name: buckets
+    description: Payment account (bucket) management
+  - name: budget-lines
+    description: Budget line management
+  - name: transactions
+    description: Transaction management
+  - name: reports
+    description: Reporting and insights
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInput"
+      responses:
+        "201":
+          description: User registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Log in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Log out
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/profile:
+    put:
+      operationId: updateProfile
+      tags: [auth]
+      summary: Update user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileInput"
+      responses:
+        "200":
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /budgets:
+    get:
+      operationId: listBudgets
+      tags: [budgets]
+      summary: List all budgets for current user
+      responses:
+        "200":
+          description: List of budgets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Budget"
+    post:
+      operationId: createBudget
+      tags: [budgets]
+      summary: Create a new budget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBudgetInput"
+      responses:
+        "201":
+          description: Budget created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Budget"
+
+  /budgets/active:
+    get:
+      operationId: getActiveBudget
+      tags: [budgets]
+      summary: Get the active budget with full details
+      responses:
+        "200":
+          description: Active budget with income, buckets, and budget lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetDetail"
+        "404":
+          description: No active budget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /budgets/{budgetId}:
+    get:
+      operationId: getBudget
+      tags: [budgets]
+      summary: Get a budget by ID
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Budget detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetDetail"
+    put:
+      operationId: updateBudget
+      tags: [budgets]
+      summary: Update a budget
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBudgetInput"
+      responses:
+        "200":
+          description: Budget updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Budget"
+    delete:
+      operationId: deleteBudget
+      tags: [budgets]
+      summary: Delete a budget
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Budget deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /budgets/{budgetId}/rollforward:
+    post:
+      operationId: rollForwardBudget
+      tags: [budgets]
+      summary: Roll forward a budget to a new period
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RollForwardInput"
+      responses:
+        "201":
+          description: New budget created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Budget"
+
+  /budgets/{budgetId}/close:
+    post:
+      operationId: closeBudget
+      tags: [budgets]
+      summary: Close a budget
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Budget closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Budget"
+
+  /budgets/{budgetId}/income:
+    get:
+      operationId: listIncomeSources
+      tags: [income]
+      summary: List income sources for a budget
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of income sources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IncomeSource"
+    post:
+      operationId: createIncomeSource
+      tags: [income]
+      summary: Create an income source
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIncomeSourceInput"
+      responses:
+        "201":
+          description: Income source created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomeSource"
+
+  /budgets/{budgetId}/income/{incomeId}:
+    put:
+      operationId: updateIncomeSource
+      tags: [income]
+      summary: Update an income source
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: incomeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateIncomeSourceInput"
+      responses:
+        "200":
+          description: Income source updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomeSource"
+    delete:
+      operationId: deleteIncomeSource
+      tags: [income]
+      summary: Delete an income source
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: incomeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Income source deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /budgets/{budgetId}/buckets:
+    get:
+      operationId: listBuckets
+      tags: [buckets]
+      summary: List payment accounts (buckets) for a budget
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of buckets with calculated totals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Bucket"
+    post:
+      operationId: createBucket
+      tags: [buckets]
+      summary: Create a payment account (bucket)
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBucketInput"
+      responses:
+        "201":
+          description: Bucket created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bucket"
+
+  /budgets/{budgetId}/buckets/{bucketId}:
+    get:
+      operationId: getBucket
+      tags: [buckets]
+      summary: Get a bucket with its budget lines
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: bucketId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Bucket with budget lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BucketDetail"
+    put:
+      operationId: updateBucket
+      tags: [buckets]
+      summary: Update a payment account (bucket)
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: bucketId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBucketInput"
+      responses:
+        "200":
+          description: Bucket updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bucket"
+    delete:
+      operationId: deleteBucket
+      tags: [buckets]
+      summary: Delete a payment account (bucket)
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: bucketId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Bucket deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /budgets/{budgetId}/lines:
+    get:
+      operationId: listBudgetLines
+      tags: [budget-lines]
+      summary: List budget lines for a budget
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of budget lines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BudgetLine"
+    post:
+      operationId: createBudgetLine
+      tags: [budget-lines]
+      summary: Create a budget line
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBudgetLineInput"
+      responses:
+        "201":
+          description: Budget line created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetLine"
+
+  /budgets/{budgetId}/lines/{lineId}:
+    get:
+      operationId: getBudgetLine
+      tags: [budget-lines]
+      summary: Get a budget line with transactions
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: lineId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Budget line with transactions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetLineDetail"
+    put:
+      operationId: updateBudgetLine
+      tags: [budget-lines]
+      summary: Update a budget line
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: lineId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBudgetLineInput"
+      responses:
+        "200":
+          description: Budget line updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetLine"
+    delete:
+      operationId: deleteBudgetLine
+      tags: [budget-lines]
+      summary: Delete a budget line
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: lineId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Budget line deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /budgets/{budgetId}/lines/{lineId}/transactions:
+    get:
+      operationId: listTransactions
+      tags: [transactions]
+      summary: List transactions for a budget line
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: lineId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transaction"
+    post:
+      operationId: createTransaction
+      tags: [transactions]
+      summary: Create a transaction
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: lineId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTransactionInput"
+      responses:
+        "201":
+          description: Transaction created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+
+  /budgets/{budgetId}/lines/{lineId}/transactions/{transactionId}:
+    put:
+      operationId: updateTransaction
+      tags: [transactions]
+      summary: Update a transaction
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: lineId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTransactionInput"
+      responses:
+        "200":
+          description: Transaction updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+    delete:
+      operationId: deleteTransaction
+      tags: [transactions]
+      summary: Delete a transaction
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: lineId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Transaction deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /transactions/quick:
+    post:
+      operationId: quickAddTransaction
+      tags: [transactions]
+      summary: Quick-add a transaction (specify budget line inline)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuickAddTransactionInput"
+      responses:
+        "201":
+          description: Transaction created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+
+  /reports/{budgetId}/overview:
+    get:
+      operationId: getReportOverview
+      tags: [reports]
+      summary: Get reporting overview for a budget
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Report overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportOverview"
+
+  /reports/history:
+    get:
+      operationId: getBudgetHistory
+      tags: [reports]
+      summary: Get budget history for trend charts
+      responses:
+        "200":
+          description: Budget history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BudgetHistoryItem"
+
+  /onboarding/complete:
+    post:
+      operationId: completeOnboarding
+      tags: [auth]
+      summary: Complete onboarding and create first budget with data
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnboardingInput"
+      responses:
+        "201":
+          description: Onboarding completed, budget created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetDetail"
+
+  /seed/demo:
+    post:
+      operationId: seedDemoData
+      tags: [auth]
+      summary: Seed demo data for the current user
+      responses:
+        "201":
+          description: Demo data seeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetDetail"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+        - error
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        currency:
+          type: string
+        defaultPayCycle:
+          type: string
+          enum: [weekly, fortnightly, monthly]
+        onboardingCompleted:
+          type: boolean
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - email
+        - currency
+        - defaultPayCycle
+        - onboardingCompleted
+        - createdAt
+
+    RegisterInput:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+        defaultPayCycle:
+          type: string
+          enum: [weekly, fortnightly, monthly]
+      required:
+        - name
+        - email
+        - password
+
+    LoginInput:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required:
+        - email
+        - password
+
+    UpdateProfileInput:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        currency:
+          type: string
+        defaultPayCycle:
+          type: string
+          enum: [weekly, fortnightly, monthly]
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+
+    Budget:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        periodType:
+          type: string
+          enum: [weekly, fortnightly, monthly]
+        startDate:
+          type: string
+        endDate:
+          type: string
+        status:
+          type: string
+          enum: [active, closed, draft]
+        isLocked:
+          type: boolean
+        totalIncome:
+          type: number
+        totalAllocated:
+          type: number
+        totalSpent:
+          type: number
+        unallocated:
+          type: number
+        remaining:
+          type: number
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - periodType
+        - startDate
+        - endDate
+        - status
+        - isLocked
+        - totalIncome
+        - totalAllocated
+        - totalSpent
+        - unallocated
+        - remaining
+        - createdAt
+
+    BudgetDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        periodType:
+          type: string
+          enum: [weekly, fortnightly, monthly]
+        startDate:
+          type: string
+        endDate:
+          type: string
+        status:
+          type: string
+          enum: [active, closed, draft]
+        isLocked:
+          type: boolean
+        totalIncome:
+          type: number
+        totalAllocated:
+          type: number
+        totalSpent:
+          type: number
+        unallocated:
+          type: number
+        remaining:
+          type: number
+        incomeSources:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncomeSource"
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bucket"
+        budgetLines:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetLine"
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - periodType
+        - startDate
+        - endDate
+        - status
+        - isLocked
+        - totalIncome
+        - totalAllocated
+        - totalSpent
+        - unallocated
+        - remaining
+        - incomeSources
+        - buckets
+        - budgetLines
+        - createdAt
+
+    CreateBudgetInput:
+      type: object
+      properties:
+        name:
+          type: string
+        periodType:
+          type: string
+          enum: [weekly, fortnightly, monthly]
+        startDate:
+          type: string
+        endDate:
+          type: string
+        status:
+          type: string
+          enum: [active, closed, draft]
+      required:
+        - name
+        - periodType
+        - startDate
+        - endDate
+
+    UpdateBudgetInput:
+      type: object
+      properties:
+        name:
+          type: string
+        periodType:
+          type: string
+          enum: [weekly, fortnightly, monthly]
+        startDate:
+          type: string
+        endDate:
+          type: string
+        status:
+          type: string
+          enum: [active, closed, draft]
+        isLocked:
+          type: boolean
+
+    RollForwardInput:
+      type: object
+      properties:
+        name:
+          type: string
+        startDate:
+          type: string
+        endDate:
+          type: string
+      required:
+        - name
+        - startDate
+        - endDate
+
+    IncomeSource:
+      type: object
+      properties:
+        id:
+          type: integer
+        budgetId:
+          type: integer
+        name:
+          type: string
+        amount:
+          type: number
+        includeInBudget:
+          type: boolean
+        frequency:
+          type: string
+          enum: [one-off, weekly, fortnightly, monthly]
+        createdAt:
+          type: string
+      required:
+        - id
+        - budgetId
+        - name
+        - amount
+        - includeInBudget
+        - frequency
+        - createdAt
+
+    CreateIncomeSourceInput:
+      type: object
+      properties:
+        name:
+          type: string
+        amount:
+          type: number
+        includeInBudget:
+          type: boolean
+        frequency:
+          type: string
+          enum: [one-off, weekly, fortnightly, monthly]
+      required:
+        - name
+        - amount
+
+    UpdateIncomeSourceInput:
+      type: object
+      properties:
+        name:
+          type: string
+        amount:
+          type: number
+        includeInBudget:
+          type: boolean
+        frequency:
+          type: string
+          enum: [one-off, weekly, fortnightly, monthly]
+
+    Bucket:
+      type: object
+      properties:
+        id:
+          type: integer
+        budgetId:
+          type: integer
+        name:
+          type: string
+        accountType:
+          type: string
+          enum: [credit_card, debit_card, bank_account, cash, other]
+        lastFourDigits:
+          type: string
+        totalAllocated:
+          type: number
+        totalSpent:
+          type: number
+        remaining:
+          type: number
+        budgetLineCount:
+          type: integer
+        colour:
+          type: string
+        icon:
+          type: string
+        sortOrder:
+          type: integer
+        createdAt:
+          type: string
+      required:
+        - id
+        - budgetId
+        - name
+        - accountType
+        - totalAllocated
+        - totalSpent
+        - remaining
+        - budgetLineCount
+        - colour
+        - sortOrder
+        - createdAt
+
+    BucketDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        budgetId:
+          type: integer
+        name:
+          type: string
+        accountType:
+          type: string
+          enum: [credit_card, debit_card, bank_account, cash, other]
+        lastFourDigits:
+          type: string
+        totalAllocated:
+          type: number
+        totalSpent:
+          type: number
+        remaining:
+          type: number
+        budgetLineCount:
+          type: integer
+        colour:
+          type: string
+        icon:
+          type: string
+        sortOrder:
+          type: integer
+        budgetLines:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetLine"
+        createdAt:
+          type: string
+      required:
+        - id
+        - budgetId
+        - name
+        - accountType
+        - totalAllocated
+        - totalSpent
+        - remaining
+        - budgetLineCount
+        - colour
+        - sortOrder
+        - budgetLines
+        - createdAt
+
+    CreateBucketInput:
+      type: object
+      properties:
+        name:
+          type: string
+        accountType:
+          type: string
+          enum: [credit_card, debit_card, bank_account, cash, other]
+        lastFourDigits:
+          type: string
+        colour:
+          type: string
+        icon:
+          type: string
+        sortOrder:
+          type: integer
+      required:
+        - name
+        - accountType
+
+    UpdateBucketInput:
+      type: object
+      properties:
+        name:
+          type: string
+        accountType:
+          type: string
+          enum: [credit_card, debit_card, bank_account, cash, other]
+        lastFourDigits:
+          type: string
+        colour:
+          type: string
+        icon:
+          type: string
+        sortOrder:
+          type: integer
+
+    BudgetLine:
+      type: object
+      properties:
+        id:
+          type: integer
+        budgetId:
+          type: integer
+        bucketId:
+          type: integer
+        bucketName:
+          type: string
+        bucketAccountType:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+          enum: [bills, groceries, savings, debt, discretionary, sinking_fund, transport, housing, insurance, subscriptions, other]
+        plannedAmount:
+          type: number
+        actualAmount:
+          type: number
+        remaining:
+          type: number
+        isOverspent:
+          type: boolean
+        sortOrder:
+          type: integer
+        createdAt:
+          type: string
+      required:
+        - id
+        - budgetId
+        - name
+        - category
+        - plannedAmount
+        - actualAmount
+        - remaining
+        - isOverspent
+        - sortOrder
+        - createdAt
+
+    BudgetLineDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        budgetId:
+          type: integer
+        bucketId:
+          type: integer
+        bucketName:
+          type: string
+        bucketAccountType:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+          enum: [bills, groceries, savings, debt, discretionary, sinking_fund, transport, housing, insurance, subscriptions, other]
+        plannedAmount:
+          type: number
+        actualAmount:
+          type: number
+        remaining:
+          type: number
+        isOverspent:
+          type: boolean
+        sortOrder:
+          type: integer
+        transactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaction"
+        createdAt:
+          type: string
+      required:
+        - id
+        - budgetId
+        - name
+        - category
+        - plannedAmount
+        - actualAmount
+        - remaining
+        - isOverspent
+        - sortOrder
+        - transactions
+        - createdAt
+
+    CreateBudgetLineInput:
+      type: object
+      properties:
+        bucketId:
+          type: integer
+        name:
+          type: string
+        category:
+          type: string
+          enum: [bills, groceries, savings, debt, discretionary, sinking_fund, transport, housing, insurance, subscriptions, other]
+        plannedAmount:
+          type: number
+        sortOrder:
+          type: integer
+      required:
+        - name
+        - category
+        - plannedAmount
+
+    UpdateBudgetLineInput:
+      type: object
+      properties:
+        bucketId:
+          type: integer
+        name:
+          type: string
+        category:
+          type: string
+          enum: [bills, groceries, savings, debt, discretionary, sinking_fund, transport, housing, insurance, subscriptions, other]
+        plannedAmount:
+          type: number
+        sortOrder:
+          type: integer
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        budgetLineId:
+          type: integer
+        description:
+          type: string
+        amount:
+          type: number
+        date:
+          type: string
+        type:
+          type: string
+          enum: [expense, transfer, refund]
+        notes:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - budgetLineId
+        - description
+        - amount
+        - date
+        - type
+        - createdAt
+
+    CreateTransactionInput:
+      type: object
+      properties:
+        description:
+          type: string
+        amount:
+          type: number
+        date:
+          type: string
+        type:
+          type: string
+          enum: [expense, transfer, refund]
+        notes:
+          type: string
+      required:
+        - description
+        - amount
+        - date
+
+    UpdateTransactionInput:
+      type: object
+      properties:
+        description:
+          type: string
+        amount:
+          type: number
+        date:
+          type: string
+        type:
+          type: string
+          enum: [expense, transfer, refund]
+        notes:
+          type: string
+
+    QuickAddTransactionInput:
+      type: object
+      properties:
+        budgetLineId:
+          type: integer
+        description:
+          type: string
+        amount:
+          type: number
+        date:
+          type: string
+        type:
+          type: string
+          enum: [expense, transfer, refund]
+        notes:
+          type: string
+      required:
+        - budgetLineId
+        - amount
+        - date
+
+    ReportOverview:
+      type: object
+      properties:
+        budgetId:
+          type: integer
+        categoryBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryBreakdownItem"
+        budgetLineComparison:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetLineComparisonItem"
+        bucketBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/BucketBreakdownItem"
+        overspentLines:
+          type: array
+          items:
+            type: string
+        totalSaved:
+          type: number
+      required:
+        - budgetId
+        - categoryBreakdown
+        - budgetLineComparison
+        - bucketBreakdown
+        - overspentLines
+        - totalSaved
+
+    CategoryBreakdownItem:
+      type: object
+      properties:
+        category:
+          type: string
+        planned:
+          type: number
+        actual:
+          type: number
+        percentage:
+          type: number
+      required:
+        - category
+        - planned
+        - actual
+        - percentage
+
+    BudgetLineComparisonItem:
+      type: object
+      properties:
+        lineName:
+          type: string
+        bucketName:
+          type: string
+        planned:
+          type: number
+        actual:
+          type: number
+        isOverspent:
+          type: boolean
+      required:
+        - lineName
+        - planned
+        - actual
+        - isOverspent
+
+    BucketBreakdownItem:
+      type: object
+      properties:
+        bucketName:
+          type: string
+        accountType:
+          type: string
+        totalAllocated:
+          type: number
+        totalSpent:
+          type: number
+        remaining:
+          type: number
+      required:
+        - bucketName
+        - accountType
+        - totalAllocated
+        - totalSpent
+        - remaining
+
+    BudgetHistoryItem:
+      type: object
+      properties:
+        budgetId:
+          type: integer
+        name:
+          type: string
+        period:
+          type: string
+        totalIncome:
+          type: number
+        totalAllocated:
+          type: number
+        totalSpent:
+          type: number
+        totalSaved:
+          type: number
+      required:
+        - budgetId
+        - name
+        - period
+        - totalIncome
+        - totalAllocated
+        - totalSpent
+        - totalSaved
+
+    OnboardingInput:
+      type: object
+      properties:
+        paycycle:
+          type: string
+          enum: [weekly, fortnightly, monthly]
+        budgetName:
+          type: string
+        incomeSources:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateIncomeSourceInput"
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateBucketInput"
+        budgetLines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingBudgetLine"
+      required:
+        - paycycle
+        - budgetName
+        - incomeSources
+        - buckets
+        - budgetLines
+
+    OnboardingBudgetLine:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+          enum: [bills, groceries, savings, debt, discretionary, sinking_fund, transport, housing, insurance, subscriptions, other]
+        plannedAmount:
+          type: number
+        bucketIndex:
+          type: integer
+          description: Index into the buckets array (0-based)
+      required:
+        - name
+        - category
+        - plannedAmount

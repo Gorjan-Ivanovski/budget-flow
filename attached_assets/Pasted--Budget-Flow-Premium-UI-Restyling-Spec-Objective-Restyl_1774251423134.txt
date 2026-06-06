@@ -1,0 +1,272 @@
+# Budget Flow — Premium UI Restyling Spec
+
+## Objective
+Restyle the Budget Flow app to achieve a premium, hand-crafted feel inspired by Todoist and Linear. The current UI reads as "AI-generated SaaS template" due to oversaturated colours, generic card styling, and lack of typographic discipline. This spec defines the exact changes needed to move from template-grade to product-grade.
+
+---
+
+## Design Philosophy
+
+The goal is NOT to clone Todoist or Linear. The goal is to apply the same principles that make those products feel premium:
+
+1. **Restraint over decoration** — Remove visual noise. Every border, shadow, colour, and icon must earn its place.
+2. **Typography does the heavy lifting** — Use font weight, size, and spacing to create hierarchy instead of colour blocks and card borders.
+3. **Neutral foundation, selective colour** — The UI should be 90% neutral greyscale. Colour appears only for meaning (status, progress, interactive elements).
+4. **Density without clutter** — Show more information in less space by tightening spacing and removing decorative containers.
+5. **Motion with purpose** — Transitions should be fast (120-200ms), subtle, and functional. No bouncing, scaling, or attention-grabbing animations.
+
+---
+
+## 1. Colour Palette — Strip the Teal, Go Neutral
+
+The current teal/mint palette is the single biggest tell that this is an AI-generated UI. Replace it entirely.
+
+### New palette:
+
+```
+Background:
+  --bg-primary:       #FFFFFF        (main content area)
+  --bg-secondary:     #FAFAFA        (sidebar, secondary panels)
+  --bg-tertiary:      #F5F5F5        (hover states, subtle section dividers)
+  --bg-surface:       #FFFFFF        (cards, if cards are used at all)
+
+Text:
+  --text-primary:     #1A1A1A        (headings, primary content)
+  --text-secondary:   #6B6B6B        (labels, metadata, secondary info)
+  --text-tertiary:    #9B9B9B        (placeholders, disabled text)
+
+Borders:
+  --border-default:   #E8E8E8        (subtle dividers)
+  --border-focus:     #1A1A1A        (input focus rings — black, not coloured)
+
+Interactive/Accent (use sparingly):
+  --accent-primary:   #2563EB        (links, primary buttons — a single clean blue)
+  --accent-hover:     #1D4ED8        (hover on primary actions)
+
+Status (semantic only — these appear ONLY on status indicators):
+  --status-green:     #22C55E        (on track / under budget)
+  --status-amber:     #F59E0B        (near limit / 80-99%)
+  --status-red:       #EF4444        (overspent / over budget)
+
+Sidebar:
+  --sidebar-bg:       #FAFAFA        (light neutral, NOT teal/green)
+  --sidebar-active:   #F0F0F0        (active nav item background — subtle grey)
+  --sidebar-text:     #1A1A1A        (nav labels)
+  --sidebar-icon:     #6B6B6B        (nav icons — medium grey)
+```
+
+### What to remove:
+- All teal/mint backgrounds (the sidebar, hero banners, income page header, button backgrounds)
+- All green-tinted card backgrounds
+- The green gradient on the income sources header
+- Coloured icon circles on the budget lines and accounts pages (replace with monochrome or very subtle fills)
+
+### The rule:
+If you squint at the app and see a field of green/teal, something is wrong. The app should look like a clean white/grey workspace with tiny pops of blue for interactive elements and green/amber/red only on status indicators.
+
+---
+
+## 2. Typography — Inter Font, Strict Scale
+
+Replace the current font (whatever the default is) with **Inter** — the same family used by Linear, Vercel, and dozens of premium SaaS products. It is free, has excellent readability, and signals "modern product" rather than "template."
+
+### Type scale (strict — do not deviate):
+
+```
+--text-xs:     12px / 16px line-height   (metadata, timestamps, badge labels)
+--text-sm:     13px / 18px line-height   (secondary labels, table headers, captions)
+--text-base:   14px / 20px line-height   (body text, list items, form inputs)
+--text-md:     15px / 22px line-height   (budget line names, card titles)
+--text-lg:     18px / 26px line-height   (section headings)
+--text-xl:     24px / 32px line-height   (page titles: "Dashboard", "Budget Lines")
+--text-2xl:    32px / 40px line-height   (large data figures: "$8,200.00")
+```
+
+### Font weights:
+```
+--font-normal:    400    (body text, descriptions)
+--font-medium:    500    (labels, navigation items, sub-headings)
+--font-semibold:  600    (page titles, data figures, emphasis)
+```
+
+### Rules:
+- **Never use bold (700+)** for UI text. Semibold (600) is the maximum.
+- **Never use ALL CAPS** for anything other than tiny badge labels (e.g. "CREDIT CARD", "BANK ACCOUNT" on account type badges).
+- Letter-spacing: 0 for body text. +0.02em for uppercase badge labels only.
+- Numbers should use tabular (monospaced) figures so dollar amounts align in columns. Inter supports this via `font-variant-numeric: tabular-nums`.
+
+---
+
+## 3. Layout — Kill the Cards, Use Lists
+
+The current card-based grid on the dashboard is the layout most commonly generated by AI tools. It wastes space, creates visual noise with borders and shadows, and forces users to scan a grid rather than a list.
+
+### Dashboard budget lines:
+- Replace the card grid with a **clean list** (like Todoist's task list or Linear's issue list).
+- Each budget line is a single horizontal row:
+  ```
+  [Category dot]  Budget Line Name    via Account Name    $spent / $planned    [progress bar]    $remaining
+  ```
+- Rows are separated by a 1px border (#E8E8E8) — no card containers, no shadows, no rounded corners on each row.
+- Hover state: row background changes to #FAFAFA.
+- Click to expand inline or navigate to detail.
+
+### Dashboard summary figures:
+- Replace the four identical white summary cards with a **single summary row** at the top of the page:
+  ```
+  Income: $8,200.00    Allocated: $8,013.38    Spent: $0.00    Remaining: $8,200.00    Unallocated: $186.62
+  ```
+- These are just text — semibold numbers with secondary-colour labels above them. No cards, no borders, no backgrounds.
+- The "Remaining" and "Unallocated" values can use colour: green for positive remaining, red if negative. Unallocated in amber if > 0.
+
+### Accounts page:
+- Replace account cards with a list. Each row:
+  ```
+  [Account type icon]  Account Name    TYPE BADGE    $allocated across N lines    $spent    $remaining
+  ```
+
+### Budget Lines page:
+- Already a list (good). Clean up the icon colours per the palette above. Remove coloured circle backgrounds on icons — use a single neutral grey (#E8E8E8) circle or no circle at all.
+
+---
+
+## 4. Sidebar — Clean and Quiet
+
+The current sidebar has a teal/green active state that dominates the left edge. Fix this:
+
+- Sidebar background: #FAFAFA (almost white)
+- Nav items: 14px Inter Medium, colour #6B6B6B for inactive, #1A1A1A for active
+- Active item: background #F0F0F0 with a 2px left border in --accent-primary (#2563EB) — like Linear's subtle active indicator
+- Icons: 18px, stroke style (not filled), colour #6B6B6B for inactive, #1A1A1A for active
+- No coloured backgrounds on any nav item. No teal. No green.
+- Logo area: "Budget Flow" in 16px Inter Semibold #1A1A1A. Small logo mark if desired, but monochrome.
+- Hover state on inactive items: background #F5F5F5
+
+---
+
+## 5. Buttons — Restrained and Consistent
+
+### Primary button (used sparingly — one per screen maximum):
+- Background: #1A1A1A (near-black)
+- Text: #FFFFFF, 14px Inter Medium
+- Border-radius: 6px
+- Padding: 8px 16px
+- Hover: #333333
+- No shadows. No gradients.
+
+### Secondary button:
+- Background: transparent
+- Border: 1px solid #E8E8E8
+- Text: #1A1A1A, 14px Inter Medium
+- Border-radius: 6px
+- Hover: background #FAFAFA
+
+### Destructive button (delete actions):
+- Same as secondary but text colour: #EF4444 on hover
+
+### Icon buttons (e.g. add, edit, delete inline):
+- No background. Icon only. Colour #9B9B9B, hover colour #1A1A1A.
+- Size: 16-18px icon within a 32px tap target.
+
+### What to remove:
+- The large teal/green "Add" buttons. Replace with near-black primary buttons.
+- Any button with a shadow or gradient.
+
+---
+
+## 6. Progress Bars — Thin and Precise
+
+The current progress bars are thick and have rounded ends — another AI template tell.
+
+- Height: 4px (not 8px+)
+- Border-radius: 2px
+- Track (background): #E8E8E8
+- Fill: use status colours (#22C55E green, #F59E0B amber at 80%+, #EF4444 red when overspent)
+- No animation on initial load. Instant render.
+- The bar should be full-width of its container row — not a short segment inside a card.
+
+---
+
+## 7. Spacing System — 4px Base Grid
+
+All spacing should follow a strict 4px grid: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64.
+
+Key spacing values:
+```
+Page padding (sides):     24px (desktop), 16px (mobile)
+Section gap:              32px between major sections
+Row height:               44px for list items (comfortable click target)
+Row internal padding:     12px top/bottom, 16px left/right
+Between label and value:  4px
+Between summary figures:  32px horizontal gap
+Sidebar width:            240px (fixed, collapsible on mobile)
+```
+
+---
+
+## 8. Micro-interactions — Fast and Subtle
+
+- All transitions: 150ms ease-out. Never longer than 200ms.
+- Hover states: background-colour transition only. No scale, no shadow change.
+- Active/pressed states: slight darken (opacity 0.9) for 50ms.
+- Toast notifications: slide in from bottom-right, 150ms ease-out. Auto-dismiss after 4 seconds.
+- Modal/popup open: fade in (opacity 0→1) + translate Y (-8px → 0), 150ms. No centre-origin scale. No bounce.
+- Modal close: reverse of open, 120ms.
+- Page transitions: instant (no fade between pages). Content loads in place.
+
+---
+
+## 9. Icons — Outline Style, Monochrome
+
+- Use a consistent outline/stroke icon set (Lucide, Phosphor, or Heroicons outline).
+- Never mix filled and outline icons in the same view.
+- Icon size: 18px for nav and inline, 16px for table/list actions.
+- Icon colour: #6B6B6B default, #1A1A1A on hover/active.
+- Category indicator dots (on budget lines): 8px solid circle using the category's semantic colour. No icon inside. Just a coloured dot.
+
+---
+
+## 10. Income Sources Page — Remove the Hero Banner
+
+The teal gradient hero banner on the Income page is the most visually dated element. Replace it:
+
+- Page title: "Income Sources" in 24px Inter Semibold, left-aligned.
+- Below the title: "Total available income: $8,200.00" in 14px secondary text with the dollar amount in 18px semibold.
+- No banner, no gradient, no large coloured block.
+- The rest of the page is the inline add-row and the list of income sources (matching the list pattern from the dashboard).
+
+---
+
+## 11. Charts — Simplify
+
+- The "Spending by Category" donut chart is acceptable but should use the neutral palette with semantic colours only for the segments.
+- Remove any chart borders or container cards. The chart should float in the page layout with only a text label above it.
+- Chart text (labels, values): 12px Inter Medium, colour #6B6B6B.
+- Consider replacing the donut with a simple horizontal stacked bar at the top of the dashboard — it takes less vertical space and is easier to scan.
+
+---
+
+## Summary of Visual Identity Shift
+
+| Element | Current (AI template) | Target (Premium) |
+|---------|----------------------|-------------------|
+| Primary colour | Saturated teal/mint everywhere | Near-black buttons, blue accent links only |
+| Backgrounds | Green-tinted cards and banners | White and light grey (#FAFAFA) |
+| Sidebar | Teal active states | Neutral grey with subtle blue left-border |
+| Typography | Generic sans-serif, inconsistent sizes | Inter, strict 7-step scale, tabular figures |
+| Layout | Card grid with shadows | Clean list rows with 1px dividers |
+| Progress bars | Thick, rounded, single colour | 4px thin, multi-state colour transitions |
+| Buttons | Large teal/green pills | Small near-black primary, grey-border secondary |
+| Icons | Coloured filled circles | Monochrome outline, 18px |
+| Animations | Centre-origin scale-up | Top fade-in, 150ms |
+| Spacing | Inconsistent | 4px grid, documented values |
+
+---
+
+## Implementation Notes
+
+- This is a CSS/styling-only change. It does not alter any functionality, data model, or page structure.
+- Start with the colour palette and typography (items 1-2) — these two changes alone will eliminate 80% of the AI template feel.
+- Then move to layout (item 3) — switching the dashboard from cards to a list.
+- Then clean up sidebar, buttons, icons, and micro-interactions.
+- Test on both light backgrounds and consider adding a dark mode later (not in this phase) by swapping CSS variables.

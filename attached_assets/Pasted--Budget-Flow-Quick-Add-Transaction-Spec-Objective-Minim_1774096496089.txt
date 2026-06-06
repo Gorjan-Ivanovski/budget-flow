@@ -1,0 +1,169 @@
+# Budget Flow — Quick-Add Transaction Spec
+
+## Objective
+Minimise friction for logging spending transactions on the go. The current modal-based flow requires 7-8 interactions. The target is 3 interactions and under 4 seconds to log a transaction without leaving the current screen.
+
+---
+
+## Design Principle
+The only two pieces of information required to log a transaction are **amount** and **budget line**. Everything else is either inherited or defaulted:
+
+| Field | Behaviour |
+|-------|-----------|
+| Amount | User types manually (required) |
+| Budget line | User selects from dropdown (required) |
+| Date | Defaults to today. Editable but hidden behind a "more options" expand. |
+| Category | Auto-inherited from the selected budget line (set during budget line setup) |
+| Account (bucket) | Auto-inherited from the selected budget line (set during budget line setup) |
+| Description | Optional. Blank by default. Available behind a "more options" expand. |
+
+---
+
+## Components to Build
+
+### 1. Persistent Quick-Add Bar
+
+A slim, always-visible bar fixed to the bottom of the screen (above the mobile nav bar on mobile, or pinned to the bottom of the main content area on desktop). It appears on every primary screen: Dashboard, Budget Lines, Accounts, and Reports.
+
+**Layout (single horizontal row):**
+
+```
+[ $ 0.00        ]  [ Groceries ▾ ]  [ ✓ Add ]
+ (amount input)     (line picker)    (submit)
+```
+
+**Behaviour:**
+- The amount field is a numeric input. Tapping it opens the device number keyboard on mobile.
+- The budget line picker is a dropdown. It does NOT open a modal. It opens a compact inline dropdown list or bottom sheet on mobile.
+- The "Add" button submits the transaction immediately.
+- After submission, the bar resets (amount clears, budget line stays on the same selection for repeat entries).
+- A toast notification appears at the top or bottom of the screen: "$47.50 added to Groceries — Undo" which auto-dismisses after 4 seconds. Tapping "Undo" reverses the transaction.
+
+**Visual style:**
+- Background: white or very light grey with a subtle top border/shadow to separate it from the page content.
+- Compact height: approximately 48-56px.
+- Amount input: left-aligned, dollar sign prefix, large enough tap target.
+- Budget line picker: shows the currently selected line name, truncated if necessary.
+- Add button: uses the primary teal/green brand colour, compact.
+
+### 2. Smart Budget Line Picker (Recency-Sorted)
+
+The budget line dropdown inside the quick-add bar should NOT be alphabetical. Use the following sort order:
+
+1. **Recently used (top section):** The 3-4 most recently transacted budget lines, labelled with a subtle "Recent" header. This means after a few days of use, the user's most common lines are always at the top.
+2. **All lines (below, grouped by account):** The remaining budget lines grouped under their payment account name as a section header.
+
+**Example dropdown structure:**
+```
+Recent
+  Groceries             (via NAB Mastercard)
+  Transport             (via NAB Mastercard)
+  Fun Money             (via AMEX)
+
+Bill Savings
+  Mortgage              $2,300.00
+  Electricity           $200.00
+  Water & Rates         $60.00
+
+AMEX
+  Netflix & Subs        $30.00
+  Bank fees (AMEX)      $50.00
+
+Mastercard Gold
+  Health Insurance      $150.00
+  ...
+```
+
+**On mobile:** This dropdown should render as a bottom sheet (slides up from the bottom) rather than a traditional dropdown, for easier thumb reach. Include a search/filter field at the top of the bottom sheet for users with many budget lines.
+
+### 3. Swipe-to-Log on Budget Lines List
+
+On the Budget Lines list view (the screen showing all 26 lines), add a swipe gesture:
+
+- **Swipe right on any budget line row** to reveal an inline amount input field.
+- The field appears in-place on the row, replacing the spent/planned amounts temporarily.
+- User types the amount and taps a checkmark or presses Enter to submit.
+- The budget line context is implicit (no need to select it — the user swiped on the specific row).
+- After submission, the row snaps back to its normal state and the spent/remaining values update immediately.
+- Show the same undo toast as the quick-add bar.
+
+**Fallback for desktop (no swipe):** Add a small "+" icon button on hover at the right side of each budget line row. Clicking it expands an inline amount field on that row.
+
+### 4. Repeat Last Transaction Shortcut
+
+After a transaction is successfully added via the quick-add bar:
+
+- The toast message includes: "$47.50 added to Groceries — **Add another** | Undo"
+- Tapping "Add another" keeps the budget line selection and focuses the amount field for immediate re-entry.
+- This supports the common pattern of batch-logging multiple transactions to the same budget line (e.g., logging several days of grocery receipts at the end of the week).
+
+### 5. Preset Quick Amounts (Optional / P2)
+
+Allow users to configure up to 3 "quick amount" presets per budget line for predictable recurring spends.
+
+**Setup:** On the budget line detail/edit view, add an optional "Quick amounts" section where the user can save amounts like $5.00, $80.00, $150.00.
+
+**Usage:** When that budget line is selected in the quick-add bar, pill buttons appear above the amount field:
+
+```
+[ $5 ]  [ $80 ]  [ $150 ]
+[ $ 0.00        ]  [ Fuel ▾ ]  [ ✓ Add ]
+```
+
+Tapping a pill fills the amount field. User then taps Add. Two taps total, zero typing.
+
+**Default state:** If no quick amounts are configured for the selected line, the pills do not appear. No empty state or setup prompts — keep it clean.
+
+---
+
+## Interaction Flow Summary
+
+### Primary flow (quick-add bar): 3 interactions
+1. Tap amount field → type number
+2. Tap budget line dropdown → select line (usually top of recents list, one tap)
+3. Tap Add
+
+### Fastest flow (swipe-to-log): 2 interactions
+1. Swipe right on a budget line row → amount field appears
+2. Type amount → tap checkmark
+
+### Fastest flow with presets: 2 interactions
+1. Tap budget line in quick-add bar (if not already selected)
+2. Tap preset amount pill → auto-submits (or tap Add)
+
+---
+
+## Post-Submission Behaviour
+
+- The quick-add bar amount field clears.
+- The budget line selection persists (for repeat entries).
+- A toast appears: "$[amount] added to [line name] — Add another | Undo"
+- The toast auto-dismisses after 4 seconds.
+- Tapping "Undo" removes the transaction and restores the previous state.
+- Tapping "Add another" focuses the amount field with the same line selected.
+- All dashboard summary cards, budget line spent/remaining values, and account totals update immediately (optimistic UI update — do not wait for server confirmation before reflecting the change visually).
+
+---
+
+## What NOT to Build
+
+- No modal or popup for transaction entry. Ever.
+- No separate "Add Transaction" page that requires navigation away from the current screen.
+- No mandatory description field. Description is optional and hidden behind expand.
+- No mandatory date picker. Date defaults to today and is hidden behind expand.
+- No confirmation dialog after adding. Use the undo toast pattern instead.
+- No camera/receipt scanning at this stage. Keep it manual and fast.
+
+---
+
+## Implementation Priority
+
+| Priority | Component |
+|----------|-----------|
+| P0 — Build first | Persistent quick-add bar on all screens with amount + budget line picker + Add button |
+| P0 — Build first | Undo toast after submission |
+| P1 — High | Recency-sorted budget line picker with grouped-by-account sections |
+| P1 — High | Swipe-to-log on Budget Lines list (mobile) / hover "+" icon (desktop) |
+| P2 — Medium | Repeat last transaction shortcut in toast |
+| P2 — Medium | Preset quick amounts per budget line |
+| P3 — Low | Bottom sheet rendering for budget line picker on mobile |

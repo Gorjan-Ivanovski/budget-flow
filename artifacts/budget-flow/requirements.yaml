@@ -1,0 +1,19 @@
+packages:
+  "date-fns": "For formatting dates nicely"
+  "framer-motion": "For smooth transitions and layout animations"
+  "lucide-react": "For beautiful consistent icons"
+  "recharts": "For the dashboard and report charts"
+  "clsx": "For merging tailwind classes"
+  "tailwind-merge": "For merging tailwind classes safely"
+
+images:
+  - path: "artifacts/budget-flow/public/images/auth-bg.png"
+    description: "Abstract fluid gradient background in deep teal, soft blue, and muted mint. Calm, professional, trustworthy, modern."
+    aspect_ratio: "16:9"
+  - path: "artifacts/budget-flow/public/images/premium-bg.png"
+    description: "Premium abstract geometric background with subtle gold and deep teal accents, luxury finance aesthetic."
+    aspect_ratio: "16:9"
+
+notes:
+  - "Assuming shadcn-like UI components exist or can be built with basic tailwind."
+  - "API uses 'buckets' to refer to what the UI calls 'Accounts'."

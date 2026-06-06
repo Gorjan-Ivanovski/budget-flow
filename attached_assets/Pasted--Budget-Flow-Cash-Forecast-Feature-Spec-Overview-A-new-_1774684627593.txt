@@ -1,0 +1,365 @@
+# Budget Flow — Cash Forecast Feature Spec
+
+## Overview
+
+A new top-level feature that projects the user's cash position forward in time, showing when income arrives, when expenses occur, and whether the user will have enough cash at any point in the forecast window. This is NOT a retrospective report — it is a forward-looking planning tool.
+
+The cash forecast answers the single most important question in personal finance: **"Will I have enough money when my bills are due?"**
+
+---
+
+## Navigation
+
+- Add "Forecast" to the sidebar navigation, positioned between "Reports" and "Settings".
+- Icon: a trend/chart-line icon (outline style, consistent with the rest of the nav).
+- The Forecast page is a single scrollable page with a chart at the top and a detailed timeline below.
+
+---
+
+## Data Sources
+
+The forecast is built entirely from existing data — no new entities are needed at this stage.
+
+### Inputs:
+1. **Income Sources** — name, amount, frequency (weekly / fortnightly / monthly / one-off), include_in_budget flag
+2. **Budget Lines** — name, planned_amount, category, assigned bucket (account)
+3. **Transactions** (for current period) — actual spend to date, used to calculate "spent so far" vs "remaining to spend"
+4. **Budget period settings** — current period start/end, cycle type
+
+### What the forecast projects:
+- Future income events based on income source frequency and the current period start date
+- Future expense events based on budget line planned amounts and their recurrence pattern (derived from the budget cycle)
+- A running cash balance starting from a user-defined opening balance
+
+---
+
+## New Data Points Required
+
+Add the following fields to support the forecast. These are additions to existing entities, not new entities.
+
+### On User (or a new ForecastSettings singleton):
+```
+opening_balance: number (default 0)
+  — The user's starting cash position. This is the total cash they have
+    across all accounts right now. The forecast builds forward from this number.
+```
+
+### On BudgetLine (optional enhancement):
+```
+due_day: number (1-31, optional)
+  — The day of the month this expense typically falls on.
+    e.g. Mortgage = 1, Electricity = 15, Netflix = 22.
+    If not set, expenses are assumed to be evenly distributed across the period.
+
+is_recurring: boolean (default true)
+  — Whether this expense repeats every period.
+    If false, it only appears in the current period's forecast.
+```
+
+### On IncomeSource (optional enhancement):
+```
+pay_day: number (1-31, optional) or specific_date: date (optional)
+  — The day income typically arrives.
+    e.g. Salary = 15 and 30 (fortnightly), Side gig = last day of month.
+    If not set, income is assumed to arrive on the first day of each period.
+```
+
+---
+
+## Forecast Page Layout
+
+### Section 1: Forecast Controls (Top Bar)
+
+A horizontal control bar at the top of the page:
+
+```
+[ Opening Balance: $ 5,000.00 ]   [ View: Annual ▾ ]   [ Starting from: Today ▾ ]
+```
+
+**Opening Balance:**
+- Editable inline. The user types their current total cash across all accounts.
+- This is the starting point (y-intercept) of the forecast line.
+- Saved to user settings so it persists between sessions.
+- Label: "Cash on hand" — 13px var(--text-secondary) above, amount in 18px var(--text-primary).
+
+**View period selector:**
+- Dropdown with options: Weekly, Fortnightly, Monthly, Quarterly, Annual, Custom
+- Default: Annual (shows 12 months forward)
+- Each option changes the time horizon of the chart and the granularity of the timeline below
+- "Custom" opens a date range picker (start date + end date)
+
+**Granularity mapping:**
+
+| View | Time Horizon | Timeline Granularity |
+|------|-------------|---------------------|
+| Weekly | 1 week forward | Daily rows |
+| Fortnightly | 2 weeks forward | Daily rows |
+| Monthly | 1 month forward | Daily rows |
+| Quarterly | 3 months forward | Weekly rows |
+| Annual | 12 months forward | Fortnightly or monthly rows (user toggle) |
+| Custom | User-defined range | Auto-selected based on range length |
+
+---
+
+### Section 2: Cash Flow Chart
+
+**Chart type:** Area line chart with a filled area below the line.
+
+**X-axis:** Time (dates), spanning the selected view period.
+**Y-axis:** Dollar amount (cumulative cash position).
+
+**The forecast line:**
+- Starts at the opening balance on the left.
+- Steps UP on income dates (when income arrives).
+- Steps DOWN on expense dates (when bills are due).
+- The line shows the projected cash balance at every point in time.
+
+**Visual:**
+- Line colour: var(--accent-primary) #3B82F6
+- Fill below line: var(--accent-primary) at 10% opacity
+- If the line dips below $0 at any point, the area below $0 is filled in var(--status-red) at 15% opacity, and that section of the line turns red. This is the critical visual — it immediately shows "danger zones" where the user may run out of cash.
+- A horizontal dashed line at $0 across the full width of the chart for reference.
+
+**Optional — a "minimum safe balance" line:**
+- A user-configurable threshold (e.g. $500) shown as a horizontal dashed line in var(--status-amber).
+- If the forecast line dips below this threshold, that area is shaded amber.
+- Default: $0 (no minimum). Configurable in the controls bar.
+
+**Income events on chart:**
+- Small upward green markers/dots on the line where income events occur.
+- Hover tooltip: "Salary — +$3,500.00 — 15 Apr 2026"
+
+**Expense events on chart:**
+- Small downward red markers/dots where major expense events occur (show only expenses > 5% of total period spend to avoid cluttering).
+- Hover tooltip: "Mortgage — -$2,300.00 — 1 Apr 2026"
+
+**Chart interactions:**
+- Hover anywhere on the chart shows a vertical crosshair with the date and projected balance at that point.
+- Pinch-to-zoom on mobile, scroll-to-zoom on desktop (within the view period).
+
+---
+
+### Section 3: Cash Flow Timeline (Detail Table)
+
+Below the chart, a detailed timeline table showing every income and expense event in chronological order.
+
+**Table columns:**
+
+| Column | Description | Alignment |
+|--------|-------------|-----------|
+| Date | When the event occurs | Left |
+| Event | Description (income source name or budget line name) | Left |
+| Type | "Income" or "Expense" badge | Left |
+| Account | Which bucket/account (for expenses) | Left |
+| Amount | +$X or -$X | Right |
+| Running Balance | Cumulative cash position after this event | Right |
+
+**Row styling:**
+- Income rows: amount in var(--status-green), subtle green left border
+- Expense rows: amount in var(--text-primary) (neutral, expenses are expected)
+- Expense rows where the running balance drops below $0: entire row has a subtle red background tint (var(--status-red) at 5% opacity) and the running balance is in var(--status-red)
+- Expense rows where the running balance drops below the minimum safe threshold: subtle amber background tint
+
+**Running balance column:**
+- This is the most important column. It shows the projected cash position after each event.
+- Use var(--status-green) when positive and healthy (> minimum threshold)
+- Use var(--status-amber) when between $0 and minimum threshold
+- Use var(--status-red) when negative
+
+**Grouping:**
+- Group rows by week or month (depending on the view granularity).
+- Each group header shows: "Week of 14 Apr 2026" or "April 2026" with a subtotal: net cash flow for that group (income - expenses) and the ending balance.
+
+**Period summary rows:**
+At the end of each group (week/month), show a summary row:
+```
+Week of 14 Apr 2026 — Income: +$3,500.00 | Expenses: -$2,150.00 | Net: +$1,350.00 | Closing: $6,350.00
+```
+- Styled as a slightly elevated row (var(--bg-elevated)) with semibold text.
+
+---
+
+### Section 4: Forecast Summary Cards
+
+Between the chart and the timeline, show a row of key forecast metrics:
+
+| Metric | Calculation | Display |
+|--------|-------------|---------|
+| Projected Year-End Balance | Opening balance + all income - all expenses over the view period | Large number, green if positive |
+| Total Income (forecast) | Sum of all projected income events in the view period | Green |
+| Total Expenses (forecast) | Sum of all projected expense events in the view period | Neutral |
+| Net Cash Flow | Total income - total expenses | Green if positive, red if negative |
+| Lowest Point | The minimum cash balance reached at any point in the forecast | Red if negative, amber if < threshold, green if healthy |
+| Lowest Point Date | The date when the lowest balance occurs | Secondary text |
+| Cash Negative Days | Number of days where the projected balance is below $0 | Red if > 0, green "0 days" if clean |
+
+**"Lowest Point" is the most critical metric.** If this number is negative, the user will run out of money at some point. Highlight it prominently.
+
+---
+
+### Section 5: Danger Zones (Conditional)
+
+Only shown if the forecast identifies periods where cash balance drops below $0 (or below the minimum safe threshold).
+
+**Layout:** A compact alert list:
+
+```
+⚠ Cash shortfall projected
+
+  Apr 28 — May 2, 2026 (5 days)
+  Balance drops to -$320.00 on Apr 30
+  Caused by: Mortgage ($2,300) due before next salary arrives
+
+  Jun 15 — Jun 17, 2026 (3 days)
+  Balance drops to -$85.00 on Jun 16
+  Caused by: Electricity ($200) + Insurance ($150) due same week
+```
+
+**Each danger zone shows:**
+- Date range of the shortfall
+- Lowest balance during that window
+- The expense(s) that triggered the shortfall
+- Background: subtle red tint with red left border
+
+**If no danger zones:** Show a positive message: "No cash shortfalls projected in this period." with a green checkmark.
+
+---
+
+### Section 6: What-If Adjustments (Interactive)
+
+Allow the user to make temporary adjustments to the forecast without changing their actual budget. This is a planning tool.
+
+**Controls (collapsible section):**
+
+**6a. Add a one-off event:**
+```
+[ Date picker ]  [ Description ]  [ Amount ]  [ Income / Expense toggle ]  [ + Add to forecast ]
+```
+- Examples: "Tax refund +$2,400 on Jul 15", "Car repair -$800 on May 3", "Bonus +$1,000 on Dec 20"
+- These are temporary — they only affect the forecast view, not the actual budget.
+- Show a list of added what-if events below the input, each removable with an "×".
+
+**6b. Adjust income temporarily:**
+- "What if my income changed?"
+- A slider or input to adjust income by a percentage: -50% to +50%
+- The chart and timeline update in real-time to show the impact.
+- Use case: "What happens if I lose my side gig?" or "What if I get a raise?"
+
+**6c. Adjust expenses temporarily:**
+- "What if my expenses changed?"
+- Same slider: -30% to +30%
+- Use case: "What if groceries go up 10%?" or "What if I cut discretionary by 20%?"
+
+**Visual:**
+- When any what-if adjustment is active, show a banner at the top of the forecast: "Showing adjusted forecast. [Reset to actuals]"
+- The chart shows a second ghost/dashed line for the original forecast alongside the adjusted forecast, so the user can see the delta.
+
+---
+
+## Forecast Calculation Logic
+
+### How income events are projected:
+
+```
+for each income_source where include_in_budget = true:
+  if frequency = "weekly":
+    generate one event per week from start_date across the view period
+    date = pay_day if set, otherwise first day of each week
+  
+  if frequency = "fortnightly":
+    generate one event every 14 days from start_date
+    date = pay_day if set, otherwise period start date + 14n
+  
+  if frequency = "monthly":
+    generate one event per month
+    date = pay_day if set, otherwise 1st of each month
+  
+  if frequency = "one-off":
+    generate one event on the income source's date (or current period start)
+    do NOT project forward
+```
+
+### How expense events are projected:
+
+```
+for each budget_line where planned_amount > 0:
+  if is_recurring (default true):
+    repeat the planned_amount at each budget cycle interval across the view period
+    date = due_day if set, otherwise evenly distributed within each cycle
+  
+  if not is_recurring:
+    include only in the current period
+    do NOT project forward
+
+  for the CURRENT period only:
+    actual_remaining = planned_amount - sum(transactions for this line)
+    use actual_remaining instead of planned_amount for current period projection
+    (this avoids double-counting money already spent)
+```
+
+### Running balance:
+
+```
+events = sort all income and expense events by date ascending
+
+balance = opening_balance
+
+for each event in events:
+  if event.type = "income":
+    balance += event.amount
+  if event.type = "expense":
+    balance -= event.amount
+  event.running_balance = balance
+```
+
+---
+
+## Dark Theme Styling
+
+All forecast components follow the established dark theme:
+
+- Chart background: transparent on var(--bg-primary) #161616
+- Chart grid lines: var(--border-default) #2A2A2A at 50% opacity
+- Chart axis labels: 11px Inter Medium, var(--text-tertiary)
+- Timeline table: same row styling as budget lines list (1px border-bottom, hover #222222)
+- Summary cards: var(--bg-elevated) background, same pattern as dashboard summary row
+- All tooltips: dark themed per the established tooltip spec
+
+---
+
+## Mobile Considerations
+
+- The chart should be horizontally scrollable on mobile (the full time range cannot fit on a phone screen).
+- The timeline table should be a simplified vertical list on mobile:
+  ```
+  Apr 15 — Salary                  +$3,500.00
+           Balance: $8,500.00
+
+  Apr 17 — Groceries               -$120.00
+           Balance: $8,380.00
+  ```
+- The what-if controls section should be collapsed by default on mobile, expandable with a tap.
+- The danger zones section should be prominent and NOT collapsed on mobile — this is critical safety information.
+
+---
+
+## Empty States
+
+| Scenario | Behaviour |
+|----------|-----------|
+| No income sources set up | Show: "Add your income sources to generate a forecast." with a link to the Income page. |
+| No budget lines set up | Show: "Add budget lines to project your expenses." with a link to Budget Lines. |
+| Opening balance not set | Default to $0 but show a prompt: "Set your current cash on hand for an accurate forecast." with the inline input highlighted. |
+| No danger zones | Show the positive message with green checkmark. |
+| No what-if adjustments | What-if section shows the input form ready to use. No empty state needed. |
+
+---
+
+## Future Enhancements (Not in this build)
+
+- Connect to actual bank balances to auto-set opening balance
+- Recurring expense frequency different from budget cycle (e.g. quarterly insurance in a fortnightly budget)
+- Multiple scenario comparisons (save named what-if scenarios)
+- Forecast accuracy tracking (compare past forecasts to actuals)
+- Savings goal integration (overlay savings targets on the forecast chart)
+- Push notification when a danger zone is approaching within 7 days

@@ -1,0 +1,139 @@
+# Budget Flow — UX Feedback & Requirements
+
+## Source
+Combined UX review based on screenshots of Dashboard, Budget Lines, Payment Accounts, Income Sources, and the Add Budget Line modal.
+
+---
+
+## 1. Inline Editing (Replace All Modals)
+
+**Priority: HIGH — this is the single biggest UX friction point.**
+
+Currently, every add/edit action (budget lines, accounts, transactions) opens a popup modal. Replace ALL modal-based create/edit flows with inline editing:
+
+### Budget Lines page
+- Remove the "New Budget Line" popup modal entirely.
+- Add a sticky inline row at the top (or bottom) of the budget lines list with directly editable fields in the row: Line name (text input), Payment account (dropdown), Category (dropdown), Planned amount (number input), and a single "Add" button at the end.
+- Existing budget lines should be editable inline: clicking on a row or a specific field makes it editable in-place (name, account, category, amount). Auto-save on blur or provide subtle inline save/cancel controls.
+- Delete should be a small trash icon per row — no modal confirmation. Optionally use an undo toast instead.
+
+### Accounts page
+- Same pattern — add an inline "Add Account" row at the top of the card grid with fields for name, account type dropdown, and optional last four digits.
+- Existing account cards should be editable by clicking directly on the card fields.
+
+### Income Sources page
+- The "Add New Source" form is already partially inline (good), but existing income sources should also be editable inline — click to edit name, amount, or frequency directly in the list row.
+
+### Transactions (within budget line detail view)
+- Add transaction inline at the top of the transaction list: description, amount, date fields in a row — not a popup form.
+- Existing transactions should be editable inline with click-to-edit.
+
+---
+
+## 2. Dashboard Improvements
+
+### 2.1 Add "Unallocated" summary card
+- The yellow banner mentions $186.62 unallocated, but it is not in the summary card row.
+- Add a fifth summary card (or replace one) so the user sees Income, Allocated, Unallocated, Spent, and Remaining at a glance without relying on the dismissible banner.
+
+### 2.2 Differentiate summary cards visually
+- Total Income, Allocated, Total Spent, and Remaining all look identical except Remaining has a green highlight.
+- Visually differentiate "Total Spent" as well — consider adding a progress indicator (spent as a proportion of income) rather than just a static number.
+
+### 2.3 Budget line card colour dots need context
+- The colour dots (teal, blue, pink, orange) in the top-right corner of each budget line card have no legend.
+- Either add a category label next to the dot, or remove the dots and rely on the category breakdown chart.
+
+### 2.4 "Spending by Category" donut chart positioning
+- The donut chart competes for space with the budget line cards in the grid layout.
+- Move it to a dedicated row above or below the cards, or make it collapsible.
+- Verify that small-allocation categories (e.g., Subscriptions at $30) remain readable when real spending data populates.
+
+### 2.5 Add quick-add transaction FAB
+- No floating action button is visible for quick transaction entry.
+- Add a persistent "+" FAB in the bottom-right corner of the screen, especially critical for mobile. The fastest path to value is logging a spend.
+
+### 2.6 Reduce scroll depth
+- With 26 budget lines, the dashboard is very long.
+- Add a "Show top 6 / Show all" toggle, or group cards by category with collapsible sections, so users are not scrolling past 13+ cards.
+
+### 2.7 Add budget lock/close controls
+- No visible "Lock Budget" or "Close Budget" controls on any screen.
+- Add these to the dashboard header bar or a budget management dropdown menu next to the period dates.
+
+---
+
+## 3. Budget Lines Page Improvements
+
+### 3.1 Add sort options
+- Users should be able to sort by: amount (highest first), status (overspent first), or alphabetically.
+- Add a sort dropdown next to the existing filter chips (All / Overspent / Near Limit / On Track).
+
+### 3.2 Fix icon colour consistency
+- The category icons (coloured circles with building/card icons) are inconsistent — some teal, some green, some orange, some red.
+- If they map to account type (bank account vs credit card), make that mapping consistent and add a small legend.
+- If they map to category, align them with the donut chart colours from the dashboard.
+
+---
+
+## 4. Payment Accounts Page Improvements
+
+### 4.1 Add total summary bar
+- No total across all accounts is visible.
+- Add a summary bar at the top: "Total allocated across all accounts: $8,013.38" so users can cross-check against the dashboard.
+
+### 4.2 Add spent and remaining per account
+- Account cards show "Total Allocated" but NOT "Total Spent" or "Remaining."
+- This is the key question the Accounts view answers: "How much do I need available on my Amex this period?"
+- Add spent and remaining figures to each account card (or show on expand/click-through).
+
+### 4.3 Standardise account type icon colours
+- Icon colours (purple, green, teal, red, orange) do not follow a consistent system.
+- Standardise: one colour for credit cards, one for bank accounts, one for other/cash.
+
+---
+
+## 5. Income Sources Page Improvements
+
+### 5.1 Show all income sources without scrolling
+- Only one source is visible (Contracting Income, $7,000) but total is $8,200.
+- Ensure full list is visible, or add a count indicator: "2 sources totalling $8,200.00."
+
+### 5.2 Add "Include in Budget" toggle per source
+- The spec requires the ability to toggle whether each income source counts toward the budget total.
+- This is important for users tracking a partner's income without allocating it.
+- Add a toggle switch per income row.
+
+### 5.3 Add frequency context to the total
+- The hero banner says $8,200.00 but does not clarify this is a fortnightly total.
+- Add "Fortnightly total" or similar context label.
+
+---
+
+## 6. Cross-Cutting / Global Issues
+
+### 6.1 Mobile responsiveness
+- All reviewed screenshots are desktop. Verify:
+  - Card grid collapses to single-column on mobile.
+  - Sidebar nav becomes a bottom tab bar on mobile.
+  - Inline editing rows remain usable on small screens.
+
+### 6.2 Empty state / onboarding
+- Current screenshots show a populated budget with $0.00 spent everywhere.
+- For true first-time users with zero data, ensure the experience guides them through the onboarding wizard rather than showing a blank dashboard with empty cards.
+
+### 6.3 Transaction entry screen
+- No transaction entry screen was visible in the reviewed screenshots.
+- This is the most frequently used interaction after initial setup.
+- Ensure it is reachable in one tap from anywhere (via the FAB) and uses inline entry, not a modal.
+
+---
+
+## Implementation Priority
+
+| Priority | Items |
+|----------|-------|
+| P0 — Do first | Inline editing (all entities), quick-add transaction FAB, spent/remaining on account cards |
+| P1 — High | Unallocated summary card, include-in-budget toggle, budget lock/close controls, sort on budget lines |
+| P2 — Medium | Icon colour consistency, donut chart repositioning, scroll depth management, frequency label on income |
+| P3 — Low | Summary card visual differentiation, mobile tab bar verification, empty state polish |

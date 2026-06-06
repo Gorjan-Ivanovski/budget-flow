@@ -1,0 +1,337 @@
+# Budget Flow — Period Report Spec
+
+## Objective
+When a budget period is closed, generate an on-screen report for that period. The report should give the user an immediate, clear understanding of where their budget went over or under, which accounts carried the most spend, how their allocation strategy performed, and what patterns to watch in the next cycle.
+
+## Access
+- Reports page shows a list of all closed periods.
+- Each closed period is a clickable row. Clicking opens the full report for that period.
+- The active (current) period is NOT available as a report — only closed periods.
+- A "View Report" button should also appear on the dashboard when viewing a closed period from budget management.
+
+## Design
+- On-screen only. No PDF export at this stage.
+- Follows the dark theme. All charts and tables use the established colour palette.
+- The report is a single scrollable page divided into clearly labelled sections.
+- Navigation: a sticky section nav (anchor links) at the top of the report for quick jumping between sections.
+
+---
+
+## Report Sections
+
+### Section 0: Report Header
+
+**Contents:**
+- Period name (e.g. "My First Budget")
+- Period type badge: "FORTNIGHTLY" / "WEEKLY" / "MONTHLY"
+- Date range: "23 Mar — 5 Apr 2026"
+- Duration: "14 days"
+- Status badge: "CLOSED" in var(--text-tertiary) with a subtle border
+
+**Layout:**
+- Left-aligned, compact. Title in 22px semibold, metadata in 13px secondary text.
+
+---
+
+### Section 1: Period Summary
+
+**Purpose:** Give the top-level financial picture in 5 seconds.
+
+**Contents — single row of key figures:**
+
+| Metric | Description |
+|--------|-------------|
+| Total Income | Sum of all included income sources |
+| Total Allocated | Sum of all budget line planned amounts |
+| Total Spent | Sum of all transactions (expenses) |
+| Remaining | Income − Spent |
+| Unallocated | Income − Allocated |
+| Utilisation Rate | (Total Spent / Total Allocated) × 100, shown as percentage |
+
+**Layout:**
+- Six figures in a horizontal row (wrapping on mobile).
+- Each figure: small uppercase label in var(--text-tertiary), large number in var(--text-primary).
+- Utilisation Rate colour-coded: green if 90-100%, amber if <80% or >100%, red if >110%.
+
+---
+
+### Section 2: Budget Health Score
+
+**Purpose:** A single at-a-glance indicator of how well the budget was followed.
+
+**Calculation:**
+```
+health_score = 100 - average_absolute_variance_percentage
+
+where:
+  for each budget line:
+    if planned > 0:
+      line_variance_pct = abs(actual - planned) / planned * 100
+    else:
+      line_variance_pct = 100 if actual > 0 else 0
+
+  average_absolute_variance_percentage = mean(all line_variance_pct values)
+  health_score = max(0, 100 - average_absolute_variance_percentage)
+```
+
+**Display:**
+- A circular progress indicator (ring chart) showing the score out of 100.
+- Colour: green if >= 80, amber if 60-79, red if < 60.
+- Label inside the ring: "Budget Health" above, score below (e.g. "84").
+- One-line interpretation below: "Your spending closely matched your plan this period." (green), "Some budget lines diverged significantly from the plan." (amber), "Several budget lines were significantly over or under plan." (red).
+
+---
+
+### Section 3: Planned vs Actual — Variance Table
+
+**Purpose:** The core of the report. Show every budget line with its planned amount, actual spend, dollar variance, and percentage variance — sorted to surface the biggest problems first.
+
+**Table columns:**
+
+| Column | Description | Alignment |
+|--------|-------------|-----------|
+| Budget Line | Name of the budget line | Left |
+| Account | "via [Account Name]" | Left |
+| Category | Category name | Left |
+| Planned | Planned amount for the period | Right |
+| Actual | Actual spend for the period | Right |
+| Variance ($) | Actual − Planned (negative = under, positive = over) | Right |
+| Variance (%) | ((Actual − Planned) / Planned) × 100 | Right |
+| Status | Visual indicator | Centre |
+
+**Sorting:** Default sort by absolute variance percentage descending (worst performers at top). User should be able to click column headers to re-sort.
+
+**Variance colouring:**
+- Over budget (positive variance): dollar and percentage in var(--status-red)
+- Under budget by more than 20% (negative variance): dollar and percentage in var(--status-amber) — underspending can indicate poor planning
+- Within ±10% of plan: dollar and percentage in var(--status-green)
+- Between 10-20% under: var(--text-secondary) — normal range
+
+**Status column:**
+- Over: red dot or "Over" text
+- On target (within ±10%): green dot or "On target"
+- Under (more than 20%): amber dot or "Under"
+- Unspent ($0 actual on a planned line): grey dot or "Unspent"
+
+**Row highlighting:**
+- Rows that are over budget should have a subtle left border in var(--status-red).
+- Rows with $0 actual against a non-zero plan should have a subtle left border in var(--text-tertiary) — these are "forgotten" lines that may indicate the user did not track transactions.
+
+**Totals row at bottom:**
+- Planned total, Actual total, Variance total, overall variance percentage.
+
+---
+
+### Section 4: Variance Chart — Planned vs Actual Bar Chart
+
+**Purpose:** Visual comparison of planned vs actual for each budget line. This is the chart version of Section 3's table.
+
+**Chart type:** Grouped horizontal bar chart (one bar per line, two segments: planned and actual).
+
+**Layout:**
+- Budget line names on the Y-axis (left).
+- Dollar amounts on the X-axis (bottom).
+- Planned bar: var(--text-tertiary) at 40% opacity — subtle, acts as the "target" bar.
+- Actual bar: overlaid on top. Green if within plan, red if over, amber if significantly under.
+- Sort by planned amount descending so the largest budget lines are at the top.
+
+**Interaction:**
+- Hover on a bar shows tooltip with: line name, planned, actual, variance $, variance %.
+
+---
+
+### Section 5: Spending by Category — Breakdown
+
+**Purpose:** Show how spending distributed across categories (Housing, Bills, Groceries, etc.).
+
+**Contents:**
+- Donut chart showing actual spend per category (not planned — the report is about what actually happened).
+- Legend with: category name, actual spent, percentage of total spend, planned amount for comparison.
+
+**Format per legend row:**
+```
+● Housing     42.3%    $1,250.00 spent    of $1,200.00 planned
+```
+
+- If a category has actual > planned, show the category name in var(--status-red).
+- If a category has $0 spent, show it greyed out.
+
+---
+
+### Section 6: Spending by Account — Per-Account Summary
+
+**Purpose:** Show how much flowed through each payment account, so the user can see which cards/accounts carried the most load.
+
+**Table columns:**
+
+| Column | Alignment |
+|--------|-----------|
+| Account Name | Left |
+| Type (Credit Card / Bank Account) | Left |
+| # Budget Lines | Centre |
+| Total Allocated | Right |
+| Total Spent | Right |
+| Remaining | Right |
+| Utilisation % | Right |
+
+**Sorting:** By total spent descending (most-used accounts at top).
+
+**Visual:**
+- A small horizontal bar per row showing utilisation (spent / allocated), same 3-4px progress bar style as elsewhere.
+- Colour: green if ≤100%, red if over.
+
+---
+
+### Section 7: Top Overspent Lines
+
+**Purpose:** Focused attention on problem areas. Show the top 5 budget lines that went most over budget by dollar amount.
+
+**Layout:** A compact list, not a full table. Each entry:
+```
+1. Groceries — Over by $127.50 (25.5%)
+   Planned $500.00 → Actual $627.50 · via NAB Mastercard
+```
+
+- Number ranked. Name in var(--text-primary). Overspend amount and percentage in var(--status-red).
+- Below: planned → actual in var(--text-secondary), account in var(--text-tertiary).
+
+**If no lines were overspent:** Show a positive message: "No budget lines were overspent this period." with a green checkmark icon.
+
+---
+
+### Section 8: Top Underspent Lines
+
+**Purpose:** Highlight lines where significantly less was spent than planned (variance > 20% under). This helps the user refine future allocations — chronic underspending means the plan is too generous.
+
+**Layout:** Same compact list as Section 7, but for lines where actual was more than 20% below planned.
+
+```
+1. Fun Money — Under by $175.00 (70.0%)
+   Planned $250.00 → Actual $75.00 · via AMEX
+```
+
+- Underspend amount in var(--status-amber).
+
+**If no lines were significantly underspent:** Show: "All budget lines were well-utilised this period."
+
+---
+
+### Section 9: Unspent / Zero-Activity Lines
+
+**Purpose:** Flag budget lines where the planned amount was > $0 but no transactions were recorded. These are likely lines the user forgot to track — which undermines the accuracy of the entire report.
+
+**Layout:** Simple list of line names with their planned amounts.
+
+```
+⚠ Electricity — $200.00 planned, $0.00 spent
+⚠ Water & Rates — $60.00 planned, $0.00 spent
+```
+
+- Icon or marker in var(--status-amber).
+- Message below: "These lines had no transactions recorded. If spending occurred, consider logging it for a more accurate picture."
+
+---
+
+### Section 10: Income vs Outflow Summary
+
+**Purpose:** Simple view of money in vs money out for the period.
+
+**Contents:**
+- Total income (all included sources)
+- Total outflow (all transactions)
+- Net position: Income − Outflow
+- Net position as percentage of income
+
+**Visual:** A simple two-bar horizontal chart (income bar vs outflow bar) or a single waterfall showing income → spend → remaining.
+
+**Colour:**
+- Net positive: green
+- Net negative (spent more than earned): red — this is a serious alert
+
+---
+
+### Section 11: Period-over-Period Comparison (if 2+ closed periods exist)
+
+**Purpose:** Show trends. Is the user getting better or worse at sticking to their budget?
+
+**Contents:**
+
+**11a. Summary trend line:**
+- A small line chart showing total spent per period across the last 6-12 closed periods (or however many exist).
+- X-axis: period date labels.
+- Y-axis: dollar amount.
+- Two lines: planned (dashed, var(--text-tertiary)) and actual (solid, var(--accent-primary)).
+- If the lines are converging, the user is improving.
+
+**11b. Health score trend:**
+- A small sparkline or bar chart showing the Budget Health Score per period.
+- Green, amber, red bars per period.
+
+**11c. Top movers:**
+- "Lines that improved the most vs last period" (variance got smaller)
+- "Lines that worsened the most vs last period" (variance got larger)
+- Show up to 3 per group, with both periods' variance shown.
+
+**If only one closed period exists:** Show a message: "Complete another budget period to see trends."
+
+---
+
+### Section 12: Insights & Suggestions
+
+**Purpose:** Automated plain-language observations based on the data. Not financial advice — just factual observations to help the user reflect.
+
+**Logic-driven suggestions (show all that apply):**
+
+| Condition | Suggestion |
+|-----------|------------|
+| Any line > 20% over budget | "[Line name] was over budget by [%]. Consider increasing the allocation or reducing spending in this area." |
+| Any line > 50% under budget | "[Line name] had significant unused allocation. Consider reducing this line and reallocating the funds." |
+| Unallocated > 5% of income | "You had $[amount] unallocated. Assigning all income to a line ensures complete visibility." |
+| 3+ lines with $0 actual | "Several budget lines had no transactions. Consistent tracking is key to accurate reporting." |
+| Total spent > total income | "You spent more than you earned this period. Review high-spend lines to identify areas to cut." |
+| Utilisation 90-100% | "Your budget was well-utilised this period. Your allocations closely matched your actual needs." |
+| Health score improved vs last period | "Your Budget Health Score improved from [X] to [Y]. Your tracking and planning are getting tighter." |
+
+**Display:**
+- Each suggestion as a compact card/row with a coloured left border (green for positive, amber for caution, red for alert).
+- Text in 14px var(--text-primary), explanation in 13px var(--text-secondary).
+- Maximum 6 suggestions shown. If more qualify, show the 6 most impactful (highest dollar or percentage variance).
+
+---
+
+## Section Navigation (Sticky)
+
+At the top of the report, below the header, show a horizontal scrollable nav bar with anchor links:
+
+```
+Summary | Health | Variance | By Category | By Account | Over | Under | Unspent | Income | Trends | Insights
+```
+
+- 13px Inter Medium, var(--text-secondary) inactive, var(--text-primary) active.
+- Active section highlighted with an underline in var(--accent-primary).
+- Clicking scrolls smoothly to that section.
+
+---
+
+## Data Requirements
+
+All data for the report comes from the closed budget's existing entities:
+- Budget (period dates, status, period type)
+- BudgetLine (planned amounts, bucket assignment, category)
+- Transaction (actual amounts, dates)
+- Bucket (account names, types)
+- IncomeSource (amounts, include_in_budget flag)
+
+No new entities or data collection is needed. The report is a read-only view computed from the existing closed-period data.
+
+---
+
+## Empty / Edge States
+
+| Scenario | Behaviour |
+|----------|-----------|
+| No closed periods | Reports page shows: "Complete your first budget period to see a report." |
+| Period closed with 0 transactions | Report generates but Section 9 (Unspent Lines) will list everything. Section 12 suggests improving tracking. |
+| Only 1 closed period | Period-over-period section (11) shows the "Complete another period" message. All other sections work normally. |
+| Budget line with $0 planned and $0 actual | Exclude from variance table (no useful information). |
+| Budget line with $0 planned but > $0 actual | Show in variance table with "N/A" for variance %. Flag as "Unplanned spend" in status column. |

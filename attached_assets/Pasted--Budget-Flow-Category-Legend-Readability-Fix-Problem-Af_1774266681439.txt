@@ -1,0 +1,95 @@
+# Budget Flow — Category Legend Readability Fix
+
+## Problem
+After adding percentages to the "Spending by Category" legend, the text is too dense. Category names are truncating (e.g. "Discretion...") and the percentage, spent amount, and planned amount all run together on a single line, making the legend hard to scan.
+
+## Fix — Restructure the Legend Layout
+
+Change the legend from a single-line-per-category layout to a two-line layout with clear columns.
+
+### Current layout (broken):
+```
+● Housing     37.2%  $0.00 / $2,980.00
+● Discretion...  6.2%  $0.00 / $500.00
+```
+
+### New layout — two rows per category:
+
+```
+● Housing                               37.2%
+  $0.00 spent of $2,980.00
+
+● Discretionary                          6.2%
+  $0.00 spent of $500.00
+```
+
+### Specifications:
+
+**Row 1 (per category):**
+- [8px colour dot]  [Category name, full text, no truncation]  [percentage, right-aligned]
+- Category name: 13px Inter Medium, var(--text-primary) #F5F5F5
+- Percentage: 13px Inter Medium, var(--text-secondary) #A0A0A0, right-aligned
+
+**Row 2 (per category):**
+- Indented to align with the text (left padding = dot width + gap, roughly 20px)
+- "$0.00 spent of $2,980.00" in 12px Inter Regular, var(--text-tertiary) #666666
+- The "spent" and "of" are literal words to provide context
+
+**Spacing:**
+- 4px gap between row 1 and row 2 within the same category
+- 12px gap between categories
+
+### CSS structure:
+```css
+.category-legend-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+}
+
+.category-legend-row-1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.category-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.category-legend-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #F5F5F5;
+  flex: 1;
+  white-space: nowrap;
+  overflow: visible;  /* DO NOT truncate */
+  text-overflow: unset;
+}
+
+.category-legend-pct {
+  font-size: 13px;
+  font-weight: 500;
+  color: #A0A0A0;
+  flex-shrink: 0;
+  text-align: right;
+  min-width: 44px;
+}
+
+.category-legend-row-2 {
+  font-size: 12px;
+  font-weight: 400;
+  color: #666666;
+  padding-left: 16px;  /* align with text after dot */
+}
+```
+
+### Additional:
+- Remove any `text-overflow: ellipsis` or `overflow: hidden` on category name elements. Names must display in full.
+- If the legend container is too narrow to fit names like "Discretionary" on one line, increase the minimum width of the legend panel to 240px, or allow the panel to expand as needed.
+- On mobile (< 480px), the legend should stack below the donut chart at full width rather than sitting beside it.

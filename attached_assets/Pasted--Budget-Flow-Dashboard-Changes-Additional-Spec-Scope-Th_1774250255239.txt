@@ -1,0 +1,79 @@
+# Budget Flow — Dashboard Changes (Additional Spec)
+
+## Scope
+These changes apply to the **Dashboard screen only**.
+
+---
+
+## 1. Automatic Budget Period Rollover
+
+When the current budget period's end date lapses (i.e. today's date is past the budget end date), the system should automatically:
+
+1. **Close the current period:** Mark the current budget as closed (read-only, no further edits to planned amounts or transactions). This becomes a historical snapshot available in reporting.
+2. **Update reporting:** Ensure the closed period's data (planned vs actual for all budget lines, per-account totals, category breakdowns) is captured and available in the Reports/Insights page for period-over-period comparison.
+3. **Create a new budget period:** Automatically generate a new budget using the same cycle length as the previous period (fortnightly, weekly, or monthly). The new period should:
+   - Start on the day after the previous period's end date
+   - End date calculated from the cycle length (e.g. +14 days for fortnightly, +7 for weekly, +1 month for monthly)
+   - Copy all existing budget lines, their planned amounts, and their account (bucket) assignments from the closed period
+   - Copy all existing income sources and their include-in-budget toggles
+   - Copy all existing payment accounts (buckets)
+   - Reset all actual/spent amounts to $0.00
+   - Set the new budget status to active
+
+**Edge case handling:**
+- If the user opens the app and multiple periods have lapsed (e.g. they were away for a month on a fortnightly cycle), create only the current period — do not generate backdated empty periods.
+- Show a brief non-blocking notification on the dashboard when a rollover has occurred: "Your new [fortnightly/weekly/monthly] budget has started. Previous period has been closed and saved to Reports."
+- The user should be able to manually trigger a rollover early from the dashboard header if needed (e.g. a "Close & Start New Period" option in a dropdown menu next to the period dates).
+
+---
+
+## 2. Remove Centre-Origin Popup Animations
+
+All popup/modal animations currently start from the centre of the screen and scale outward. Replace this with a **fade-in from top** transition:
+
+- Modals and popups should fade in vertically from the top of the viewport (translate Y from -20px to 0px with opacity 0 to 1).
+- Duration: 150-200ms ease-out.
+- No scale/zoom animation. No centre-origin expand animation.
+- Dismiss animation: reverse (fade up and out).
+- Apply this globally to all remaining modals/popups in the app (not just the dashboard), but this is being raised in the context of the dashboard experience.
+
+---
+
+## 3. Fix Budget Line Progress Bar States
+
+The progress bar on each budget line card on the dashboard currently does not visually differentiate between states. Update the progress bar to clearly reflect four distinct states:
+
+### State 1: Zero spend (empty)
+- The progress bar should be completely empty — show only the track (light grey background bar) with no fill.
+- The fill width is 0%.
+- Remaining label shows the full planned amount in green: "$500.00 left"
+
+### State 2: In progress (under budget)
+- The progress bar fills proportionally: fill width = (actual / planned) as a percentage.
+- Fill colour: **green** (the existing brand green).
+- Remaining label shows the difference in green: "$400.00 left"
+
+### State 3: At budget (exactly spent)
+- The progress bar is 100% filled.
+- Fill colour: **amber/yellow** to signal the budget line is fully consumed.
+- Remaining label shows: "$0.00 left" in amber/yellow.
+
+### State 4: Overspent (over budget)
+- The progress bar is 100% filled **plus** a visual overspill indicator. Options:
+  - The bar fills to 100% in **red**, and the overspent amount is shown extending beyond the bar (a small red overflow segment past the right edge), OR
+  - The entire bar turns **red** at 100% width with a pulsing or striped pattern to indicate overspend.
+- Remaining label changes to: "Over by $363.50" in **red** (this is already partially implemented based on the screenshot, but ensure the bar colour matches).
+
+### Visual summary:
+
+```
+Zero:        [░░░░░░░░░░░░░░░░░░░░]  $500.00 left (green)
+In progress: [████████░░░░░░░░░░░░]  $400.00 left (green)
+At budget:   [████████████████████]  $0.00 left (amber)
+Overspent:   [████████████████████▓▓] Over by $363.50 (red)
+```
+
+### Additional detail:
+- The "near limit" state (e.g. 80-99% spent) should transition the bar colour from green to **amber** to give early warning. Threshold: bar turns amber at 80% of planned amount.
+- The progress bar track (background) should be a consistent light grey across all states for contrast.
+- These same progress bar states should also apply anywhere budget line progress is shown (budget line list view, account detail view drill-down), not just the dashboard cards.

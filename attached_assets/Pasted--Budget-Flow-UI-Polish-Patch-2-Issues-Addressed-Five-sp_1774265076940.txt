@@ -1,0 +1,260 @@
+# Budget Flow — UI Polish Patch #2
+
+## Issues Addressed
+Five specific issues identified from the latest screenshots. Apply all fixes.
+
+---
+
+## 1. Tooltip Dark Theme (All Tooltips)
+
+### Problem:
+Chart tooltips (and any other tooltips in the app) still render with black text on a dark background, making them unreadable. The donut chart tooltip for "Housing: $2,980.00" shows black text.
+
+### Fix:
+Apply a global tooltip style override. Every tooltip in the app — chart tooltips, hover tooltips, title attributes — must use:
+
+```css
+/* Global tooltip styling */
+.tooltip, [role="tooltip"], .chart-tooltip, .recharts-tooltip-wrapper {
+  background-color: #1C1C1C !important;
+  border: 1px solid #3A3A3A !important;
+  border-radius: 6px !important;
+  color: #F5F5F5 !important;
+  padding: 8px 12px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+  font-family: 'Inter', sans-serif !important;
+  font-size: 13px !important;
+}
+
+/* If using Recharts */
+.recharts-tooltip-item {
+  color: #F5F5F5 !important;
+}
+.recharts-tooltip-label {
+  color: #A0A0A0 !important;
+}
+
+/* If using Chart.js — configure in JS: */
+/* 
+  tooltip: {
+    backgroundColor: '#1C1C1C',
+    titleColor: '#A0A0A0',
+    bodyColor: '#F5F5F5',
+    borderColor: '#3A3A3A',
+    borderWidth: 1,
+    cornerRadius: 6,
+    padding: { x: 12, y: 8 },
+    bodyFont: { family: 'Inter', size: 13 },
+    titleFont: { family: 'Inter', size: 12 },
+  }
+*/
+```
+
+Also check and fix any browser-native `title=""` attribute tooltips — these cannot be styled with CSS. If present, replace them with custom tooltip components that follow the dark theme.
+
+---
+
+## 2. Quick-Add Bar — Mobile "Log a transaction" Label
+
+### Problem:
+The "Log a transaction" label disappears on mobile. This is the primary use case for the quick-add bar — users logging expenses on their phone while out. The label must be visible on mobile.
+
+### Fix:
+The label is likely being hidden by a responsive breakpoint or the bar is too narrow to fit the label alongside the inputs.
+
+**Option A (preferred): Move the label inside the amount input as placeholder text.**
+Instead of a separate label element, change the amount input placeholder:
+```
+Current:   placeholder="Amount"
+Change to: placeholder="Log a transaction..."
+```
+When the user taps the field, the placeholder disappears and they type the amount. This works at any screen width. The "Select budget line" dropdown stays to the right.
+
+**Option B: Stack the bar vertically on mobile.**
+On screens below 480px:
+```css
+@media (max-width: 480px) {
+  .quick-add-bar {
+    flex-direction: column;
+    height: auto;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .quick-add-bar .label {
+    display: block;
+    font-size: 11px;
+    color: #666666;
+    margin-bottom: 4px;
+  }
+  .quick-add-bar .inputs-row {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    width: 100%;
+  }
+  .quick-add-bar .amount-input {
+    width: 90px;
+    flex-shrink: 0;
+  }
+  .quick-add-bar .line-select {
+    flex: 1;
+  }
+}
+```
+
+The mobile layout should be:
+```
+Log a transaction
+[ $ Amount ] [ Select budget line ▾ ] [ Add ]
+```
+
+All three inputs remain on one row. The label sits above as a tiny 11px hint.
+
+---
+
+## 3. Donut Chart — Show Percentage Allocation Per Category
+
+### Problem:
+The "Spending by Category" legend shows only dollar amounts (e.g. "$0.00 / $2,980.00"). It should also show the percentage of total allocation that each category represents.
+
+### Fix:
+Update the legend format to include percentage:
+
+**Current format:**
+```
+● Housing     $0.00 / $2,980.00
+● Debt        $0.00 / $1,732.00
+```
+
+**New format:**
+```
+● Housing     37.2%    $0.00 / $2,980.00
+● Debt        21.6%    $0.00 / $1,732.00
+● Bills       12.1%    $0.00 / $970.00
+● Transport    9.7%    $0.00 / $780.38
+```
+
+**Calculation:**
+`percentage = (category_planned_total / total_allocated) * 100`
+
+For example: Housing planned $2,980 / Total allocated $8,023.38 = 37.2%
+
+**Display rules:**
+- Show one decimal place (e.g. "37.2%")
+- Right-align the percentage column
+- Use var(--text-secondary) #A0A0A0 for the percentage text
+- Dollar amounts remain in their current position
+- The percentage should also appear in the tooltip on chart segment hover
+
+**Legend layout per row:**
+```
+[8px dot]  [Category name, left-aligned]  [percentage, right of name]  [spent / planned, right-aligned]
+```
+
+---
+
+## 4. Alignment Fixes — Accounts List Row and Add Account Form
+
+### Problem (Screenshot 3 — Account list row):
+The account row has alignment issues. The columns (Allocated, Spent, Remaining, line count, actions) are not consistently aligned.
+
+### Fix for account list rows:
+Use a CSS grid or consistent flex layout with fixed column widths:
+
+```
+| Icon | Name + Type | Allocated | Spent | Remaining | Lines | Actions | > |
+| 40px | flex-1      | 100px     | 80px  | 100px     | 60px  | 60px    |20px|
+```
+
+- All dollar amounts must be right-aligned within their column.
+- Use `font-variant-numeric: tabular-nums` so digits align vertically across rows.
+- The "CREDIT CARD" / "BANK ACCOUNT" type label sits directly below the account name, 12px var(--text-tertiary), not as a separate column.
+- Action icons (edit, delete) should only appear on hover, not permanently. On mobile, show them on tap/expand.
+
+### Problem (Screenshot 4 — Add Account inline form):
+The inline "Add account" form has inconsistent field sizing and the colour picker circles feel oversized relative to the form.
+
+### Fix for the Add Account form:
+- Align all input fields to the same height (36px).
+- The "Name" field should be wider — at least 160px, not the current narrow width.
+- The "Type" dropdown should be ~140px.
+- "Last 4 digits" field should be exactly 80px (it only needs to fit 4 characters).
+- **Colour picker**: reduce circle size from ~28px to 20px. Add 4px gap between circles. The selected state should show a 2px white ring inset (not an outer ring that shifts layout).
+- The "+ Add" button and "×" close button should be vertically centred with the inputs.
+- The entire form row should have consistent vertical padding: 12px top and bottom.
+- The blue focus outline on the form container is too thick and bright. Change to: `outline: 1px solid #3A3A3A` or remove the container outline entirely and rely on the form being visually distinct by its position.
+
+---
+
+## 5. Calendar / Date Picker Modal Styling
+
+### Problem (Screenshots 5 & 6):
+The Pay Cycle Dates calendar popup has styling inconsistencies — it is partially dark-themed but several elements still look off.
+
+### Fixes:
+
+**Modal background:**
+- Background: #1C1C1C (var(--bg-elevated))
+- Border: 1px solid #3A3A3A
+- Border-radius: 12px
+- Shadow: 0 8px 24px rgba(0, 0, 0, 0.5)
+
+**Modal header:**
+- "Pay Cycle Dates" title: 18px Inter Semibold, #F5F5F5
+- "Fortnightly Cycle — My First Budget" subtitle: 13px Inter Regular, #A0A0A0
+- Close "×" button: 18px, #666666, hover #F5F5F5. No background.
+
+**Form labels:**
+- "Start date", "End date": 13px Inter Medium, #A0A0A0
+
+**Date input fields:**
+- Background: #1A1A1A
+- Border: 1px solid #3A3A3A
+- Text: #F5F5F5, 14px Inter Regular
+- Focus: border-color #F5F5F5
+- Calendar icon inside input: #666666
+
+**"Auto-calculated" badge:**
+- Background: transparent
+- Border: 1px solid #3A3A3A
+- Text: #22C55E (green), 12px Inter Medium
+- This is good as-is, just make sure the border matches the dark theme.
+
+**Calendar grid:**
+- Month/year header ("March 2026"): 14px Inter Medium, #F5F5F5
+- Navigation arrows: #A0A0A0, hover #F5F5F5
+- Day-of-week headers (M, T, W, T, F, S, S): 12px Inter Medium, #666666
+- Day numbers (normal): 13px Inter Regular, #A0A0A0
+- Day numbers (current month, selectable): 13px Inter Regular, #F5F5F5
+- Day numbers (outside current month): 13px Inter Regular, #444444
+- Today indicator: blue border ring (1px solid #3B82F6) around the number, no fill
+- Selected day: background #3B82F6, text #FFFFFF, border-radius 6px
+- Hover on day: background #2A2A2A, border-radius 6px
+- "Clear" and "Today" links at bottom: 13px Inter Medium, #3B82F6
+
+**Cycle info bar:**
+- "This cycle spans 14 days (23 Mar to 5 Apr 2026)": 13px Inter Regular, #A0A0A0
+- Background: #161616 (slightly darker than modal background for visual separation)
+- Padding: 12px 16px
+- Border-radius: 6px
+
+**"Save dates" button:**
+- Full width at bottom of modal
+- Background: #F5F5F5 (primary button — white on dark)
+- Text: #0A0A0A, 14px Inter Medium
+- Border-radius: 6px
+- Padding: 10px 0
+- Hover: background #FFFFFF
+
+---
+
+## Implementation Checklist
+
+- [ ] Global tooltip dark theme — all chart tooltips, hover tooltips, popovers
+- [ ] Quick-add bar mobile: either use placeholder approach or stacked layout
+- [ ] Donut chart legend: add percentage column with one decimal place
+- [ ] Donut chart tooltip: include percentage in hover tooltip
+- [ ] Account list row: fix column alignment with grid/flex and tabular-nums
+- [ ] Add Account form: fix field widths, reduce colour circle size, fix focus outline
+- [ ] Calendar modal: apply full dark theme to all elements (header, inputs, grid, buttons)
+- [ ] Test all fixes on both desktop (1440px+) and mobile (375px) viewports

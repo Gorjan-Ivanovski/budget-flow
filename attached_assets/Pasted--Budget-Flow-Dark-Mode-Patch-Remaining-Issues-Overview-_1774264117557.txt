@@ -1,0 +1,176 @@
+# Budget Flow — Dark Mode Patch (Remaining Issues)
+
+## Overview
+The dark theme is partially applied but several screens and components still have light backgrounds, rendering issues, and UX clarity problems. This patch addresses each remaining issue specifically.
+
+---
+
+## 1. Fix White Background Bleed-Through
+
+Several components are still rendering with white or light backgrounds against the dark canvas. Find and fix ALL instances of white (#FFFFFF) or light grey backgrounds on:
+
+### Payment Accounts page (Screenshot 3):
+- **Account cards still have white backgrounds.** The card containers must use var(--bg-elevated) #1C1C1C with a 1px border of var(--border-default) #2A2A2A. Currently they are white with dark text that is hard to read.
+- **Account name text** is rendering in a very light grey that is near-invisible against the white card. Once the card background is fixed to dark, the text should use var(--text-primary) #F5F5F5.
+- **The coloured icon squares** (teal, green, purple, red) on each account card still need to be replaced. Use monochrome outline icons (18-20px, var(--text-secondary) #A0A0A0) with NO coloured background container.
+
+### Budget Line Detail page (Screenshot 2):
+- **The detail header card is still white.** The panel containing "DISCRETIONARY" badge, "Unbudgeted Spend" title, "Paid via Keep in CHQ", and the Spent amount has a white background. Change to var(--bg-elevated) #1C1C1C.
+- **The "Edit line" button** has a white/light border on dark — keep the border but use var(--border-strong) #3A3A3A.
+- **The "DISCRETIONARY" category badge** has a light green/teal background pill. Change to: transparent background, 1px border var(--border-strong), text var(--text-secondary). Or remove the background entirely and just show the category name in small caps var(--text-tertiary).
+- **The Spent amount box** in the top-right has a white/light background. Remove the container background entirely — just show the text directly on the dark surface.
+- **The transaction icon** (blue circle with dollar sign) should be replaced with a monochrome outline icon, or removed entirely. Just show the transaction description and date as text.
+
+### Summary bar (visible in Payment Accounts page):
+- The "Total allocated / Total spent / Total remaining" summary bar background should be var(--bg-elevated) #1C1C1C, not white or transparent showing white beneath.
+
+### Global check:
+- Search the entire codebase for any hardcoded `background: white`, `background: #fff`, `background: #FFFFFF`, `bg-white` (Tailwind), or `background-color: white` and replace with the appropriate dark variable.
+- Also check for any `color: #000` or `color: black` on text that might be invisible on dark backgrounds.
+
+---
+
+## 2. Fix Donut Chart Rendering
+
+### Problem (Screenshot 1):
+The donut chart has visible white/light edges between segments. This creates a rough, jagged look against the dark background.
+
+### Fix:
+- Set the chart's background to transparent — ensure there is no white fill behind the SVG/canvas.
+- If using a charting library (Chart.js, Recharts, etc.):
+  - Set `backgroundColor: 'transparent'` on the chart container.
+  - Set segment `borderWidth: 0` to remove the white borders between donut segments. If a separator between segments is desired, use a 1px border matching the page background (#161616) so segments blend into the dark canvas.
+  - Set `borderColor: '#161616'` (matching the page background) if borders are needed for segment separation.
+- The centre text ("Allocated" / "$8,023.38") should use var(--text-secondary) for the label and var(--text-primary) for the amount.
+- The tooltip on hover (visible in Screenshot 1 — "Housing: $2,980.00") should have: background var(--bg-elevated) #1C1C1C, border 1px var(--border-strong), text var(--text-primary), border-radius 6px. No white tooltip backgrounds.
+
+---
+
+## 3. Quick-Add Bar — Improve Clarity and Usability
+
+### Problem (Screenshot 4):
+The quick-add bar at the bottom is not self-explanatory. A user seeing "$ 0.00 | Select budget line | ✓ Add" for the first time does not know what this bar is for.
+
+### Fixes:
+
+**Add a contextual label:**
+- Add a subtle label above or inside the bar: "Log a transaction" in 11px var(--text-tertiary). This appears as a persistent hint and immediately tells the user what the bar does.
+- Alternatively, use placeholder text in the amount field: "Amount" instead of "$ 0.00" — showing "$ 0.00" looks like a display value, not an input prompt.
+
+**Fix the amount input:**
+- Remove the spinner arrows (up/down stepper arrows) on the number input. These are the default browser arrows on `<input type="number">` and look cheap.
+- CSS fix:
+```css
+/* Remove number input spinners */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+```
+- The input should look like a plain text field with a "$" prefix. Consider using `<input type="text" inputmode="decimal">` instead of `type="number"` for better mobile UX (shows numeric keyboard without spinners).
+
+**Fix the "Select budget line" dropdown:**
+- The placeholder text "Select budget line" is correct but the dropdown itself is hard to see. Ensure the dropdown uses:
+  - Background: var(--bg-input) #1A1A1A
+  - Border: 1px var(--border-strong) #3A3A3A
+  - Text: var(--text-secondary) for placeholder, var(--text-primary) for selected value
+  - Dropdown menu when open: background var(--bg-elevated), border var(--border-strong)
+
+**Fix the "Add" button:**
+- Currently shows "✓ Add" which is fine, but the button styling in Screenshot 4 looks grey/muted and does not read as interactive.
+- Make it a clear primary button: background var(--text-primary) #F5F5F5, text var(--text-inverse) #0A0A0A, 14px Inter Medium.
+
+**Remove the mystery dropdown arrow:**
+- There appears to be a small dropdown chevron/arrow between the budget line picker and the Add button that has no clear purpose. If this is a "more options" expander (for date, description, notes), either label it clearly or remove it and add those fields as expandable within the bar when needed.
+
+---
+
+## 4. Typography — Upgrade to Inter
+
+### Problem:
+The current font (appears to be system default or a generic sans-serif) looks thin and lacks the crispness of Linear and Todoist. Both reference apps use carefully chosen fonts with specific weight distributions.
+
+### Fix:
+
+**Install Inter font:**
+Add to the HTML head or import in CSS:
+```html
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+```
+
+**Apply globally:**
+```css
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-feature-settings: 'cv01', 'cv02', 'cv03', 'cv04';  /* Inter's alternate characters for cleaner look */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+```
+
+**Critical: enable tabular numbers for all financial data:**
+```css
+.amount, .currency, .financial-value,
+[data-type="currency"], [data-type="amount"] {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+```
+This ensures all dollar amounts align vertically in lists and tables. Without tabular figures, "$1,200.00" and "$30.00" won't column-align properly.
+
+**Weight distribution:**
+- Body text, descriptions, metadata: 400 (Regular)
+- Labels, nav items, button text, sub-headings: 500 (Medium)
+- Page titles, data figures (dollar amounts), emphasis: 600 (Semibold)
+- NEVER use 700 (Bold) anywhere in the UI. Semibold (600) is the maximum.
+
+**Font size audit — ensure these are applied consistently:**
+```
+Page titles ("Dashboard", "Budget Lines"):   22px / 600 weight
+Section headings ("Transactions"):            16px / 600 weight
+Budget line names in lists:                   14px / 500 weight
+"via Account Name" labels:                    13px / 400 weight / var(--text-secondary)
+Dollar amounts (large, summary row):          22px / 600 weight / tabular-nums
+Dollar amounts (in list rows):                14px / 500 weight / tabular-nums
+Status text ("$2,300.00 left"):               13px / 500 weight
+Metadata, timestamps, badges:                 12px / 500 weight
+Category badge labels:                        11px / 500 weight / uppercase / 0.05em letter-spacing
+```
+
+---
+
+## 5. Quick Wins — Additional Polish
+
+**Progress bar on the budget line detail page (Screenshot 2):**
+- The red overspent progress bar is correct in colour but too thick. Reduce height to 3-4px.
+- It should span the full width of the content area, not be confined inside a card.
+
+**"+ Add Record" button on the transactions list (Screenshot 2):**
+- Replace with inline add (per the Quick-Add spec). At minimum, restyle: use secondary button style (transparent background, 1px border var(--border-strong), text var(--text-primary)).
+
+**Account name readability (Screenshot 3):**
+- Several account names ("AMEX", "Mastercard Gold", etc.) are barely visible — they appear to be using a light grey text colour on a white card. Once the card backgrounds are fixed to dark, ensure account names use var(--text-primary) #F5F5F5.
+
+---
+
+## Implementation Checklist
+
+- [ ] Fix all white backgrounds on: Account cards, Budget line detail header, Summary bars, Transaction detail panels
+- [ ] Remove donut chart segment borders (set to 0 or match page background colour)
+- [ ] Make chart tooltip dark-themed
+- [ ] Add "Log a transaction" label to quick-add bar
+- [ ] Change amount input placeholder from "$ 0.00" to "Amount"
+- [ ] Remove number input spinner arrows via CSS
+- [ ] Clarify or remove the mystery dropdown arrow in the quick-add bar
+- [ ] Style the Add button as a clear primary action
+- [ ] Install and apply Inter font globally
+- [ ] Enable tabular-nums on all financial values
+- [ ] Apply the font size/weight audit across all pages
+- [ ] Reduce progress bar height to 3-4px globally
+- [ ] Search codebase for all remaining hardcoded white/light backgrounds

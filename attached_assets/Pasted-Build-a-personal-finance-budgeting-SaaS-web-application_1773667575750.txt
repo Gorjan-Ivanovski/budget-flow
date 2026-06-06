@@ -1,0 +1,232 @@
+Build a personal finance / budgeting SaaS web application called "Budget Flow".
+
+────────────────────────────────────────
+1. PURPOSE AND CORE CONCEPT
+────────────────────────────────────────
+
+Budget Flow helps individuals, couples, and households allocate money into budget buckets (also known as envelopes or accounts), then track planned allocations versus actual spending in one place. The core value proposition is "allocation-first budgeting with real planned-versus-actual visibility." Users should move from confusion and financial drift to clarity, control, and confidence.
+
+────────────────────────────────────────
+2. TARGET USER
+────────────────────────────────────────
+
+- Working professionals, couples, and young families aged 25–45 in Australia.
+- Typically paid weekly or fortnightly (not just monthly).
+- Frustrated by spreadsheets and inconsistent budgeting habits.
+- Wants a simple, structured system — not complex accounting software.
+
+────────────────────────────────────────
+3. DATA MODEL / ENTITIES
+────────────────────────────────────────
+
+Create the following entities and relationships:
+
+a) User
+   - name (string)
+   - email (string, unique)
+   - password (hashed)
+   - currency (default "AUD")
+   - default_pay_cycle (enum: "weekly", "fortnightly", "monthly")
+   - created_at, updated_at
+
+b) Household (optional grouping)
+   - name (string)
+   - members (array of User references)
+   - created_at
+
+c) Budget
+   - name (string, e.g. "March 2026 Budget")
+   - owner (User reference)
+   - household (Household reference, optional)
+   - period_type (enum: "weekly", "fortnightly", "monthly")
+   - start_date (date)
+   - end_date (date)
+   - status (enum: "active", "closed", "draft")
+   - is_locked (boolean, default false — when true, planned values cannot be edited)
+   - total_income (calculated)
+   - total_allocated (calculated)
+   - total_spent (calculated)
+   - created_at, updated_at
+
+d) IncomeSource
+   - budget (Budget reference)
+   - name (string, e.g. "Salary – John", "Side Gig")
+   - amount (number)
+   - include_in_budget (boolean, default true — controls whether this income counts toward available funds)
+   - frequency (enum: "one-off", "weekly", "fortnightly", "monthly")
+   - created_at
+
+e) Bucket
+   - budget (Budget reference)
+   - name (string, e.g. "Rent", "Groceries", "Emergency Fund", "Fun Money")
+   - category (enum: "bills", "groceries", "savings", "debt", "discretionary", "sinking_fund", "other")
+   - planned_amount (number — the allocation target for this period)
+   - actual_amount (number — sum of linked transactions, auto-calculated)
+   - remaining (calculated: planned_amount − actual_amount)
+   - is_overspent (calculated boolean)
+   - colour (string, hex colour code for UI)
+   - icon (string, optional icon identifier)
+   - sort_order (integer)
+   - created_at, updated_at
+
+f) Transaction
+   - bucket (Bucket reference)
+   - description (string)
+   - amount (number)
+   - date (date)
+   - type (enum: "expense", "transfer", "refund")
+   - notes (string, optional)
+   - created_at
+
+────────────────────────────────────────
+4. CORE FEATURES AND PAGES
+────────────────────────────────────────
+
+4.1 Authentication
+- Sign-up, log-in, log-out, password reset.
+- After sign-up, guide user through a first-budget onboarding wizard.
+
+4.2 Onboarding Wizard (first-time only)
+- Step 1: "How often are you paid?" (weekly / fortnightly / monthly)
+- Step 2: "Add your income sources" (name + amount + include toggle)
+- Step 3: "Create your first buckets" — offer suggested starter buckets (Rent/Mortgage, Groceries, Utilities, Transport, Savings, Debt Repayment, Fun Money) that the user can accept, rename, remove, or add to.
+- Step 4: "Allocate your income" — show total available income at the top, let the user drag sliders or type amounts for each bucket. Show a running "Unallocated" balance that decreases as they allocate.
+- Step 5: Confirmation screen — "Your first budget is ready. Start tracking!"
+
+4.3 Dashboard (Home Page after login)
+- Header bar showing: Budget period name, period dates, pay cycle type.
+- Summary cards at top:
+  • Total Income (only from sources where include_in_budget = true)
+  • Total Allocated
+  • Total Spent
+  • Remaining (Income − Spent)
+  • Unallocated (Income − Allocated)
+- Bucket overview grid/list showing each bucket as a card:
+  • Bucket name and icon
+  • Planned amount
+  • Actual spent
+  • Remaining balance
+  • Visual progress bar (green if under budget, amber if close, red if overspent)
+- Quick-add transaction button (floating action button on mobile).
+- Visual chart: simple horizontal stacked bar or donut showing allocation breakdown.
+- "Planned vs Actual" comparison bar chart — one bar per bucket showing plan vs reality side by side.
+
+4.4 Bucket Detail Page
+- Shows all transactions for that bucket in the current period.
+- Running total of actual spend.
+- Planned vs Actual comparison at top.
+- Add / edit / delete transactions.
+- Notes field per transaction.
+
+4.5 Add Transaction Flow
+- Select bucket (dropdown or search).
+- Enter amount, description, date, optional notes.
+- Quick-entry mode: amount + bucket only, for speed.
+
+4.6 Budget Management Page
+- List of all budgets (current and historical).
+- Create new budget (manually or "roll forward" from previous period — copies buckets and planned amounts).
+- Edit budget: change period, lock/unlock, adjust buckets.
+- Close budget (marks it read-only for historical record).
+- Duplicate budget for next cycle.
+
+4.7 Income Sources Page
+- List all income sources for the active budget.
+- Toggle "Include in Budget" per source.
+- Add / edit / delete income sources.
+- Show total included income vs total income.
+
+4.8 Reporting / Insights Page
+- Period-over-period comparison: show how allocations and actuals trended across the last 4–12 periods.
+- Category spending breakdown (pie or donut chart).
+- Overspend frequency by bucket.
+- Savings progress over time (line chart for savings-category buckets).
+
+4.9 Settings Page
+- Profile (name, email, password change).
+- Default pay cycle preference.
+- Currency display.
+- Household management: invite members, view members.
+- Notification preferences (email reminders for budget check-ins).
+- Data export (CSV download of transactions and budgets).
+
+────────────────────────────────────────
+5. UI / UX DESIGN DIRECTION
+────────────────────────────────────────
+
+- Brand tone: clear, calm, practical, trustworthy, supportive, empowering.
+- Avoid: corporate stiffness, finfluencer hype, judgemental language, complexity.
+- Colour palette: Use a clean, modern palette. Primary colour should feel calm and trustworthy (e.g. a deep teal or muted blue). Accent colour for positive states (green). Warning colour (amber). Overspend/error colour (red). Light neutral backgrounds. High contrast text.
+- Typography: Clean sans-serif. Readable. Generous spacing.
+- Layout: Card-based dashboard. Mobile-first responsive design. Generous whitespace. Rounded corners. Subtle shadows for depth.
+- Interactions: Smooth transitions. Progress bars animate on load. Floating action button for quick-add transaction on mobile.
+- Empty states: Friendly illustrations or messages (e.g. "No transactions yet — add your first one!").
+- Navigation: Bottom tab bar on mobile (Dashboard, Buckets, Add, Reports, Settings). Side nav on desktop.
+
+────────────────────────────────────────
+6. KEY BUSINESS LOGIC
+────────────────────────────────────────
+
+- Total Available Income = sum of all IncomeSource amounts where include_in_budget = true.
+- Total Allocated = sum of all Bucket planned_amounts for the active budget.
+- Total Spent = sum of all Transaction amounts (type = expense) across all buckets for the active budget.
+- Unallocated = Total Available Income − Total Allocated.
+- Remaining per Bucket = Bucket.planned_amount − Bucket.actual_amount.
+- A bucket is "overspent" when actual_amount > planned_amount.
+- When a budget is locked (is_locked = true), planned_amount on buckets cannot be edited, but transactions can still be added.
+- When a budget is closed (status = "closed"), no changes are allowed — it becomes a historical snapshot.
+- "Roll forward" creates a new budget copying all buckets and planned amounts from the previous period, with a new date range and zero actual amounts.
+
+────────────────────────────────────────
+7. SUBSCRIPTION / ACCESS TIERS (UI only for now)
+────────────────────────────────────────
+
+Display a pricing/upgrade section in settings or as a banner. Do not implement payment processing yet.
+
+- Free tier: 1 active budget, up to 6 buckets, 1 income source, no household sharing, no reporting.
+- Premium tier ($X/month or $X/year): Unlimited budgets, unlimited buckets, multiple income sources, household sharing, full reporting, CSV export, email reminders.
+
+Show upgrade prompts when a free-tier user tries to access a gated feature.
+
+────────────────────────────────────────
+8. SAMPLE / SEED DATA
+────────────────────────────────────────
+
+Pre-populate a demo budget on first sign-up (or offer "Try with sample data") so the user can explore the interface immediately:
+
+- Budget: "Sample Fortnightly Budget" (fortnightly, current dates)
+- Income Sources: "Salary" $3,200 (included), "Side Hustle" $400 (included)
+- Buckets with planned amounts and a few sample transactions each:
+  • Rent — planned $1,200, actual $1,200
+  • Groceries — planned $400, actual $347.50
+  • Utilities — planned $200, actual $189.00
+  • Transport — planned $150, actual $162.30 (overspent example)
+  • Savings — planned $500, actual $500
+  • Debt Repayment — planned $300, actual $300
+  • Fun Money — planned $250, actual $278.00 (overspent example)
+  • Unallocated remainder: $200
+
+────────────────────────────────────────
+9. COPY AND MICROCOPY
+────────────────────────────────────────
+
+- App tagline: "Plan every bucket. Track every outcome."
+- Dashboard greeting: "Here's your budget at a glance."
+- Onboarding welcome: "Let's set up your first budget — it only takes a few minutes."
+- Overspend alert on bucket card: "Over budget by $X"
+- Remaining positive: "$X left to spend"
+- Unallocated income message: "You have $X not yet assigned to a bucket."
+- Empty transaction list: "No spending recorded yet. Tap + to add your first transaction."
+- Budget locked message: "This budget is locked. You can still add transactions, but planned amounts are fixed."
+- Budget closed message: "This budget is closed and saved for your records."
+- CTA buttons: "Start Budgeting", "Add Transaction", "Create New Budget", "Roll Forward"
+
+────────────────────────────────────────
+10. NON-FUNCTIONAL REQUIREMENTS
+────────────────────────────────────────
+
+- Mobile-first and fully responsive.
+- Fast load times — dashboard should feel instant.
+- Data persistence across sessions.
+- Role-based access if household feature is used (owner vs member).
+- Clean URL structure for each page.

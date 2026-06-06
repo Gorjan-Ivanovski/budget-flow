@@ -1,0 +1,319 @@
+# Budget Flow — Base44 Build Prompt
+
+---
+
+## How to Use
+
+Copy everything inside the prompt block below and paste it directly into Base44's app builder as your creation prompt.
+
+---
+
+## Prompt
+
+```
+Build a personal finance / budgeting SaaS web application called "Budget Flow".
+
+────────────────────────────────────────
+1. PURPOSE AND CORE CONCEPT
+────────────────────────────────────────
+
+Budget Flow helps individuals, couples, and households plan their spending across budget lines (expense categories like rent, groceries, car payments) and then allocate each line to a real payment account or "bucket" (e.g. a specific credit card, bank account, or debit card). This is NOT an envelope budgeting system. Buckets represent real-world payment accounts that money flows through. Budget lines represent the individual expenses or categories. Each budget line is assigned to the bucket (account) that will be used to pay for it.
+
+For example: A user has an American Express card (bucket) and a Mastercard (bucket). Their car payment budget line is allocated to the Amex, while their groceries budget line is allocated to the Mastercard. The user can then see, per bucket, exactly which budget lines are flowing through that account and the total amount that needs to be available on that card.
+
+The core value proposition is "allocation-first budgeting with real planned-versus-actual visibility mapped to your actual payment accounts." Users should move from confusion and financial drift to clarity, control, and confidence.
+
+────────────────────────────────────────
+2. TARGET USER
+────────────────────────────────────────
+
+- Working professionals, couples, and young families aged 25–45 in Australia.
+- Typically paid weekly or fortnightly (not just monthly).
+- Frustrated by spreadsheets and inconsistent budgeting habits.
+- Wants a simple, structured system — not complex accounting software.
+
+────────────────────────────────────────
+3. DATA MODEL / ENTITIES
+────────────────────────────────────────
+
+Create the following entities and relationships:
+
+a) User
+   - name (string)
+   - email (string, unique)
+   - password (hashed)
+   - currency (default "AUD")
+   - default_pay_cycle (enum: "weekly", "fortnightly", "monthly")
+   - created_at, updated_at
+
+b) Household (optional grouping)
+   - name (string)
+   - members (array of User references)
+   - created_at
+
+c) Budget
+   - name (string, e.g. "March 2026 Budget")
+   - owner (User reference)
+   - household (Household reference, optional)
+   - period_type (enum: "weekly", "fortnightly", "monthly")
+   - start_date (date)
+   - end_date (date)
+   - status (enum: "active", "closed", "draft")
+   - is_locked (boolean, default false — when true, planned values cannot be edited)
+   - total_income (calculated)
+   - total_allocated (calculated)
+   - total_spent (calculated)
+   - created_at, updated_at
+
+d) IncomeSource
+   - budget (Budget reference)
+   - name (string, e.g. "Salary – John", "Side Gig")
+   - amount (number)
+   - include_in_budget (boolean, default true — controls whether this income counts toward available funds)
+   - frequency (enum: "one-off", "weekly", "fortnightly", "monthly")
+   - created_at
+
+e) Bucket (represents a real payment account — NOT an envelope)
+   - budget (Budget reference)
+   - name (string, e.g. "American Express", "Westpac Everyday", "NAB Mastercard", "Cash")
+   - account_type (enum: "credit_card", "debit_card", "bank_account", "cash", "other")
+   - last_four_digits (string, optional — e.g. "4821" for quick identification)
+   - total_allocated (calculated — sum of all BudgetLine.planned_amount assigned to this bucket)
+   - total_spent (calculated — sum of all Transaction amounts linked to budget lines in this bucket)
+   - remaining (calculated: total_allocated − total_spent)
+   - colour (string, hex colour code for UI)
+   - icon (string, optional icon identifier)
+   - sort_order (integer)
+   - created_at, updated_at
+
+f) BudgetLine (individual expense category allocated to a bucket)
+   - budget (Budget reference)
+   - bucket (Bucket reference — which payment account this expense flows through)
+   - name (string, e.g. "Car Payment", "Groceries", "Rent", "Netflix", "Emergency Fund")
+   - category (enum: "bills", "groceries", "savings", "debt", "discretionary", "sinking_fund", "transport", "housing", "insurance", "subscriptions", "other")
+   - planned_amount (number — the budgeted allocation for this line in this period)
+   - actual_amount (number — sum of linked transactions, auto-calculated)
+   - remaining (calculated: planned_amount − actual_amount)
+   - is_overspent (calculated boolean)
+   - sort_order (integer)
+   - created_at, updated_at
+
+g) Transaction
+   - budget_line (BudgetLine reference)
+   - description (string)
+   - amount (number)
+   - date (date)
+   - type (enum: "expense", "transfer", "refund")
+   - notes (string, optional)
+   - created_at
+
+────────────────────────────────────────
+4. CORE FEATURES AND PAGES
+────────────────────────────────────────
+
+4.1 Authentication
+- Sign-up, log-in, log-out, password reset.
+- After sign-up, guide user through a first-budget onboarding wizard.
+
+4.2 Onboarding Wizard (first-time only)
+- Step 1: "How often are you paid?" (weekly / fortnightly / monthly)
+- Step 2: "Add your income sources" (name + amount + include toggle)
+- Step 3: "Add your payment accounts (buckets)" — prompt user to add the real accounts they pay from (e.g. "Westpac Everyday Account", "American Express Card", "NAB Mastercard"). Let them pick account type, give it a name, and optionally add last four digits.
+- Step 4: "Create your budget lines" — offer suggested starter lines (Rent/Mortgage, Groceries, Utilities, Transport, Car Payment, Insurance, Savings, Debt Repayment, Subscriptions, Fun Money). User can accept, rename, remove, or add to these. For each line, user assigns it to one of their buckets (payment accounts) from Step 3.
+- Step 5: "Allocate your income" — show total available income at the top, let the user type planned amounts for each budget line. Show a running "Unallocated" balance that decreases as they allocate. Also show a per-bucket summary so the user can see how much is flowing to each payment account.
+- Step 6: Confirmation screen — "Your first budget is ready. Start tracking!"
+
+4.3 Dashboard (Home Page after login)
+- Header bar showing: Budget period name, period dates, pay cycle type.
+- Summary cards at top:
+  • Total Income (only from sources where include_in_budget = true)
+  • Total Allocated (sum of all budget line planned amounts)
+  • Total Spent
+  • Remaining (Income − Spent)
+  • Unallocated (Income − Total Allocated)
+
+- TWO VIEWS toggled by tabs or segmented control:
+
+  VIEW 1: "By Budget Line" (default)
+  - List/grid of all budget lines as cards:
+    • Line name, category icon, and assigned bucket name (e.g. "Car Payment → Amex")
+    • Planned amount
+    • Actual spent
+    • Remaining balance
+    • Visual progress bar (green if under budget, amber if close, red if overspent)
+  - "Planned vs Actual" comparison bar chart — one bar per budget line.
+
+  VIEW 2: "By Account (Bucket)"
+  - List of each bucket (payment account) as a card:
+    • Bucket name and account type icon (e.g. credit card icon for Amex)
+    • Total allocated to this account (sum of all budget lines assigned to it)
+    • Total spent across those lines
+    • Remaining
+    • Expandable list showing which budget lines roll up into this bucket and their individual status
+  - This view answers: "How much do I need available on my Amex this period?"
+
+- Quick-add transaction button (floating action button on mobile).
+- Visual chart: donut showing allocation breakdown by bucket (account).
+
+4.4 Bucket (Account) Detail Page
+- Shows all budget lines assigned to this bucket/account.
+- Per-line: planned amount, actual spent, remaining, progress bar.
+- Total allocated to this account, total spent, total remaining.
+- This answers: "What's the total I need on this card, and what's left?"
+- Ability to reassign a budget line to a different bucket from this view.
+
+4.5 Budget Line Detail Page
+- Shows the assigned bucket (account) for this line.
+- All transactions for this budget line in the current period.
+- Running total of actual spend.
+- Planned vs Actual comparison at top.
+- Add / edit / delete transactions.
+- Notes field per transaction.
+
+4.6 Add Transaction Flow
+- Select budget line (dropdown or search — grouped by bucket for clarity).
+- Enter amount, description, date, optional notes.
+- Quick-entry mode: amount + budget line only, for speed.
+- The bucket is auto-shown based on the selected budget line.
+
+4.7 Budget Management Page
+- List of all budgets (current and historical).
+- Create new budget (manually or "roll forward" from previous period — copies buckets, budget lines, their assignments, and planned amounts).
+- Edit budget: change period, lock/unlock, adjust budget lines and bucket assignments.
+- Close budget (marks it read-only for historical record).
+- Duplicate budget for next cycle.
+
+4.8 Accounts (Buckets) Management Page
+- List all payment accounts/buckets.
+- Add / edit / delete accounts.
+- Per account: show account type, name, optional last four digits.
+- Show how many budget lines are currently assigned to each account and the total allocated.
+- Accounts persist across budgets — when a new budget is created, the same accounts carry forward.
+
+4.9 Income Sources Page
+- List all income sources for the active budget.
+- Toggle "Include in Budget" per source.
+- Add / edit / delete income sources.
+- Show total included income vs total income.
+
+4.10 Reporting / Insights Page
+- Period-over-period comparison: show how allocations and actuals trended across the last 4–12 periods.
+- Category spending breakdown (pie or donut chart by budget line category).
+- Per-bucket (account) spending totals over time.
+- Overspend frequency by budget line.
+- Savings progress over time (line chart for savings-category budget lines).
+
+4.11 Settings Page
+- Profile (name, email, password change).
+- Default pay cycle preference.
+- Currency display.
+- Household management: invite members, view members.
+- Notification preferences (email reminders for budget check-ins).
+- Data export (CSV download of transactions and budgets).
+
+────────────────────────────────────────
+5. UI / UX DESIGN DIRECTION
+────────────────────────────────────────
+
+- Brand tone: clear, calm, practical, trustworthy, supportive, empowering.
+- Avoid: corporate stiffness, finfluencer hype, judgemental language, complexity.
+- Colour palette: Use a clean, modern palette. Primary colour should feel calm and trustworthy (e.g. a deep teal or muted blue). Accent colour for positive states (green). Warning colour (amber). Overspend/error colour (red). Light neutral backgrounds. High contrast text.
+- Typography: Clean sans-serif. Readable. Generous spacing.
+- Layout: Card-based dashboard. Mobile-first responsive design. Generous whitespace. Rounded corners. Subtle shadows for depth.
+- Interactions: Smooth transitions. Progress bars animate on load. Floating action button for quick-add transaction on mobile.
+- Empty states: Friendly illustrations or messages (e.g. "No transactions yet — add your first one!").
+- Navigation: Bottom tab bar on mobile (Dashboard, Budget Lines, Accounts, Add, Reports, Settings). Side nav on desktop.
+
+────────────────────────────────────────
+6. KEY BUSINESS LOGIC
+────────────────────────────────────────
+
+- Total Available Income = sum of all IncomeSource amounts where include_in_budget = true.
+- Total Allocated = sum of all BudgetLine planned_amounts for the active budget.
+- Total Spent = sum of all Transaction amounts (type = expense) across all budget lines for the active budget.
+- Unallocated = Total Available Income − Total Allocated.
+- Remaining per BudgetLine = BudgetLine.planned_amount − BudgetLine.actual_amount.
+- A budget line is "overspent" when actual_amount > planned_amount.
+- Per-Bucket Total Allocated = sum of all BudgetLine.planned_amount where bucket = this bucket.
+- Per-Bucket Total Spent = sum of all Transaction amounts linked to budget lines assigned to this bucket.
+- Per-Bucket Remaining = Per-Bucket Total Allocated − Per-Bucket Total Spent.
+- When a budget is locked (is_locked = true), planned_amount on budget lines cannot be edited, but transactions can still be added.
+- When a budget is closed (status = "closed"), no changes are allowed — it becomes a historical snapshot.
+- "Roll forward" creates a new budget copying all buckets (accounts), budget lines, their bucket assignments, and planned amounts from the previous period, with a new date range and zero actual amounts.
+- Buckets (accounts) are persistent across budgets — they represent real-world accounts the user owns. Budget lines reference buckets within each budget period.
+
+────────────────────────────────────────
+7. SUBSCRIPTION / ACCESS TIERS (UI only for now)
+────────────────────────────────────────
+
+Display a pricing/upgrade section in settings or as a banner. Do not implement payment processing yet.
+
+- Free tier: 1 active budget, up to 6 budget lines, 2 buckets (accounts), 1 income source, no household sharing, no reporting.
+- Premium tier ($X/month or $X/year): Unlimited budgets, unlimited budget lines, unlimited accounts, multiple income sources, household sharing, full reporting, CSV export, email reminders.
+
+Show upgrade prompts when a free-tier user tries to access a gated feature.
+
+────────────────────────────────────────
+8. SAMPLE / SEED DATA
+────────────────────────────────────────
+
+Pre-populate a demo budget on first sign-up (or offer "Try with sample data") so the user can explore the interface immediately:
+
+- Budget: "Sample Fortnightly Budget" (fortnightly, current dates)
+- Income Sources: "Salary" $3,200 (included), "Side Hustle" $400 (included)
+
+- Buckets (payment accounts):
+  • "Westpac Everyday" (bank_account)
+  • "American Express" (credit_card)
+  • "NAB Mastercard" (credit_card)
+
+- Budget Lines with planned amounts, assigned buckets, and sample transactions:
+  • Rent — planned $1,200, actual $1,200 → Westpac Everyday
+  • Car Payment — planned $350, actual $350 → American Express
+  • Insurance — planned $120, actual $120 → American Express
+  • Groceries — planned $400, actual $347.50 → NAB Mastercard
+  • Utilities — planned $200, actual $189.00 → Westpac Everyday
+  • Transport (fuel/tolls) — planned $150, actual $162.30 (overspent) → NAB Mastercard
+  • Savings — planned $500, actual $500 → Westpac Everyday
+  • Fun Money — planned $250, actual $278.00 (overspent) → NAB Mastercard
+  • Unallocated remainder: $30
+
+- Per-bucket summary the user should see:
+  • Westpac Everyday: $1,900 allocated (Rent + Utilities + Savings)
+  • American Express: $470 allocated (Car Payment + Insurance)
+  • NAB Mastercard: $800 allocated (Groceries + Transport + Fun Money)
+
+────────────────────────────────────────
+9. COPY AND MICROCOPY
+────────────────────────────────────────
+
+- App tagline: "Plan every line. Track every account."
+- Dashboard greeting: "Here's your budget at a glance."
+- Onboarding welcome: "Let's set up your first budget — it only takes a few minutes."
+- Overspend alert on budget line card: "Over budget by $X"
+- Remaining positive: "$X left to spend"
+- Unallocated income message: "You have $X not yet assigned to a budget line."
+- Per-bucket summary label: "$X total needed on [Account Name]"
+- Empty transaction list: "No spending recorded yet. Tap + to add your first transaction."
+- Budget locked message: "This budget is locked. You can still add transactions, but planned amounts are fixed."
+- Budget closed message: "This budget is closed and saved for your records."
+- CTA buttons: "Start Budgeting", "Add Transaction", "Create New Budget", "Roll Forward"
+
+────────────────────────────────────────
+10. NON-FUNCTIONAL REQUIREMENTS
+────────────────────────────────────────
+
+- Mobile-first and fully responsive.
+- Fast load times — dashboard should feel instant.
+- Data persistence across sessions.
+- Role-based access if household feature is used (owner vs member).
+- Clean URL structure for each page.
+```
+
+---
+
+## Notes for the Builder
+
+- This prompt is designed to give Base44 maximum context in a single pass. It covers data model, features, UI direction, business logic, copy, and sample data.
+- After the initial build, you can iterate using `edit_base44_app` for refinements such as colour tweaks, additional micro-interactions, or feature adjustments.
+- The subscription tiers are UI-only placeholders — payment integration would be a later phase.
